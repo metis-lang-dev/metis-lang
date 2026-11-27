@@ -42,7 +42,7 @@ let pairs_of_y v =
       | L [a; b] -> (str a, str b)
       | _ -> raise (Yaml_error "a pair [A, B] expected")) (match v with L l -> l | _ -> [])
 
-let derive ~comp ~proto ~world_out ~(specs : member list) ~(hand : member option) =
+let derive ~comp ~proto ~world_out ~person ~(specs : member list) ~(hand : member option) =
   let ins m = kinds_of proto m "in" and outs m = kinds_of proto m "out" in
   let all_out = uniq (List.concat_map outs specs) and all_in = uniq (List.concat_map ins specs) in
   let cross = List.filter (fun k -> List.mem k all_in) all_out in
@@ -67,10 +67,13 @@ let derive ~comp ~proto ~world_out ~(specs : member list) ~(hand : member option
   let dspec_ms = List.filter (fun m -> Some m.m_name <> planner) specs in
   let spec_outs = uniq (List.concat_map outs dspec_ms) in
   (* a specialist handles its goal kinds: what it consumes that no specialist and no world reading produces —
-     the planner's goals and the routing block's targets; a result is never routed to a specialist *)
+     the planner's goals, the routing block's targets and the person's goals (the composition's person:, world.out
+     kinds that are a person's intents to a card, routed by the director: nina-live's redesign); a result is never
+     routed to a specialist *)
   let handles_s = List.concat_map (fun m ->
       List.map (fun k -> (m.m_name, k))
-        (List.filter (fun k -> not (List.mem k spec_outs) && not (List.mem k world_out)) (uniq (ins m))))
+        (List.filter (fun k -> not (List.mem k spec_outs) && (not (List.mem k world_out) || List.mem k person))
+           (uniq (ins m))))
       (if planner = None then [] else dspec_ms) in
   let handles_p = match pm with Some m -> List.map (fun k -> (m.m_name, k)) (uniq (ins m)) | None -> [] in
   let results = match pm with
@@ -227,7 +230,10 @@ let check_or_link ~interface_only ~wire o comp_path =
   let proto = uniq (proto_preds @ List.filter (fun p -> String.length p > 6 && String.sub p 0 6 = "tick__")
                                      (List.concat_map (fun m -> List.map fst m.m_shared) specs0)) in
   let hand_m = if hand then Some (load_member comp_dir direct "direct") else None in
-  let d = derive ~comp ~proto ~world_out ~specs:specs0 ~hand:hand_m in
+  let person = match List.assoc_opt "person" comp with Some v -> strs v | None -> [] in
+  List.iter (fun p -> if not (List.mem p world_out) then
+                raise (Yaml_error (Printf.sprintf "person: %s is not in world.out (a person's goal comes from outside)" p))) person;
+  let d = derive ~comp ~proto ~world_out ~person ~specs:specs0 ~hand:hand_m in
   (* normalized as the members' include closures are (Iface.norm): a capacity found under a RELATIVE $METIS_HOME
      ("../../../metis-catalog/…", the road Makefile's default) is the same file as an absolute one (L14 compared
      the spellings: "responder does not include the capacity …" with the include there) *)
