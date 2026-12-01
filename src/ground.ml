@@ -46,8 +46,11 @@ let substitutions ?limit vars distinct guards
   let domains = List.map (fun (_, ty) -> List.assoc ty types) vars in
   let leaf combo =
     let subst = List.combine names combo in
-    if List.exists (fun (x, y) ->
-        List.assoc x subst = List.assoc y subst) distinct
+    (* a side that is no variable of the rule is a constant and stands
+       for itself (spec 00 §2: distinct ::= VARIDENT "<>" ident); it used
+       to raise Not_found here *)
+    let value t = match List.assoc_opt t subst with Some c -> c | None -> t in
+    if List.exists (fun (x, y) -> value x = value y) distinct
     then None
     else if List.for_all (fun (g, args) ->
         Horn.derivable horn
