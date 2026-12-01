@@ -763,6 +763,34 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                 List.filter_map (function
                     | TVar v -> Some v | TConst _ -> None) a.terms)
                 body_atoms in
+            (* a distinct pair X <> t: X, and t when it is a variable, must be
+               bound by a left-side atom (a pair binds nothing); a constant t
+               must be a member of X's type. Else the pair would silently
+               exclude nothing: a typo for a constant, or an unbound variable *)
+            List.iter (function
+                | BAtom _ -> ()
+                | BDistinct (x, t) ->
+                  let is_var v = v <> "" && v.[0] >= 'A' && v.[0] <= 'Z' in
+                  List.iter (fun v ->
+                      if is_var v && not (List.mem v bound) then
+                        emit "var-untypable"
+                          (Printf.sprintf "%s: var %s untypable" r.rname v)
+                          [ ("var", v) ])
+                    [x; t];
+                  if not (is_var t) then
+                    (match List.assoc_opt x vars with
+                     | Some ty ->
+                       (match Hashtbl.find_opt members ty with
+                        | Some cs when not (Hashtbl.mem cs t) ->
+                          emit "const-not-in-type"
+                            (Printf.sprintf
+                               "%s: constant '%s' is not a %s (<> argument 2)"
+                               r.rname t ty)
+                            [ ("const", t); ("type", ty); ("pred", "<>");
+                              ("arg", "2") ]
+                        | _ -> ())
+                     | None -> ()))
+              r.rbody;
             let free = List.fold_left (fun acc (a : atom) ->
                 List.fold_left (fun acc t -> match t with
                     | TVar v when not (List.mem v bound)
