@@ -221,7 +221,24 @@ let check_duplicate pairs =
             Hashtbl.replace seen r.rname s.sname) s.srules
       | _ -> ()) pairs
 
-let rec resolve_in (c : Ast.catalog) base_dir seen =
+(* the file an include names, whatever path leads to it (spec 00 §4, include once): its real directory, which the
+   system gives for the working directory, and its name. Never the path's own text with `..` folded: through a linked
+   directory that text can name another file. A linked FILE keeps its own name, so it is another unit. *)
+let file_id path =
+  match Sys.getcwd () with
+  | exception Sys_error _ -> path
+  | here ->
+    (match Sys.chdir (Filename.dirname path) with
+     | exception Sys_error _ -> path
+     | () ->
+       let dir = try Sys.getcwd () with Sys_error _ -> Filename.dirname path in
+       Sys.chdir here;
+       Filename.concat dir (Filename.basename path))
+
+(* TAKEN: the units already spliced, by file_id. PLAIN: nothing is hidden on the way here. A unit met again is spliced
+   once only when both ways to it are plain: under a hiding its rules may not be the same, so there the splice stays
+   literal, and what comes twice is refused as before (spec 00 §4). *)
+let rec resolve_in taken plain (c : Ast.catalog) base_dir seen =
   let layers = ref c.clayers and stages = ref c.cstages and hid = ref [] in
   let pairs = List.concat_map (fun (d, l) -> match d with
       | DInclude (p, hiding) ->
@@ -237,13 +254,20 @@ let rec resolve_in (c : Ast.catalog) base_dir seen =
                        [ ("path", p) ]);
           raise (Lang_error [ text ])
         end;
+        let plain = plain && hiding = [] in
+        let id = file_id path in
+        let again = plain && List.mem id !taken in
         let inc = Parser.parse_file path in
-        let (inc, inner) = resolve_in inc (Filename.dirname path)
+        let (inc, inner) = resolve_in taken plain inc (Filename.dirname path)
             (path :: seen) in
         if !layers = [] then layers := inc.clayers;
         if !stages = [] then stages := inc.cstages;
         hid := (p, hiding @ inner, l, d) :: !hid;
-        List.combine (hide_rules p hiding l d inc) inc.cdecl_locs
+        if again then []
+        else begin
+          if plain then taken := id :: !taken;
+          List.combine (hide_rules p hiding l d inc) inc.cdecl_locs
+        end
       | d -> [(d, l)])
       (List.combine c.cdecls c.cdecl_locs) in
   let decls = List.map fst pairs in
@@ -253,7 +277,7 @@ let rec resolve_in (c : Ast.catalog) base_dir seen =
             cdecls = decls; cdecl_locs = List.map snd pairs },
    List.concat_map (fun (_, h, _, _) -> h) !hid)
 
-let resolve_includes c base_dir = fst (resolve_in c base_dir [])
+let resolve_includes c base_dir = fst (resolve_in (ref []) true c base_dir [])
 
 (* -- compilation ------------------------------------------------------ *)
 

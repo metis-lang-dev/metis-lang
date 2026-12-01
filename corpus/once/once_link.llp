@@ -1,0 +1,9 @@
+% two files whose paths fold to one text: both are spliced
+catalog once_link 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "other.llp".
+include "lk/../other.llp".
+#init go_here 1
+#init go_there 1
+#steps 4
+#seeds 1

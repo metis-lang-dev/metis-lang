@@ -637,7 +637,7 @@ echo "GENDIR $n_gd/6 (three generated directors listed the same twice; check; a 
 
 echo "== 26. a rule named twice in a stage (dup-rule-names s-dfb61f45, spec/18 §4): across blocks and includes one error, with one set of words; a pack naming its base's rule refused at admission; two names legal"
 n_dup=0
-for s in blocks:aa include:aa nested:aa sibling:aa diamond:aa head:turn-1; do
+for s in blocks:aa include:aa nested:aa sibling:aa head:turn-1; do
   name=${s%%:*}; rule=${s##*:}
   ( cd "$ROOT/corpus/dup" && "$ROOT/src/metisc" --diagnostics "dup_$name.llp" ) > "$WORK/dup_$name.txt" 2>&1 || true
   [ "$(grep -c '^error ' "$WORK/dup_$name.txt")" -eq 1 ] && grep -q "^error rule-duplicate @ .* (act/$rule)$" "$WORK/dup_$name.txt" \
@@ -682,7 +682,7 @@ n_dup=$((n_dup+1))
     && grep -q '^T 1 aa bb$' "$WORK/dup_ok.txt" \
     || { echo "dup_ok: two names should run"; cat "$WORK/dup_ok.txt"; exit 1; }
 n_dup=$((n_dup+1))
-echo "DUP $n_dup/23 (two blocks, an include, a nested include, siblings, a diamond, a reserved head; a rule and a link, four ways; a name in two stages, three ways; three of a link; five of a pack; the link path's words; the legal scene)"
+echo "DUP $n_dup/22 (two blocks, an include, a nested include, siblings, a reserved head; a rule and a link, four ways; a name in two stages, three ways; three of a link; five of a pack; the link path's words; the legal scene)"
 
 echo "== 27. the lint phase (spec/08 amendment 2026-11-02, CHECKS.md §3): metisc --lint == goldens; --strict exits 1 on a finding"
 # corpus/lint: lint_all.llp fires every lint code once (metispy
@@ -711,5 +711,45 @@ if ( cd "$ROOT/corpus/diag" && "$ROOT/src/metisc" --lint diag_compile.llp ) > /d
   echo "--lint linted a program that does not compile"; exit 1
 fi
 echo "LINT 6 runs + strict + the refusal"
+
+echo "== 28. include once (spec/00 §4): a unit met again is spliced once, where nothing is hidden on either way to it"
+# corpus/once. Spliced once, the fired rows and the key the hand copy's: a diamond, an include written twice, one file reached
+# from two directories by two texts of its path; corpus/dup's diamond too. Both kept: two files whose paths fold to one text
+# (once_link: lk is a linked directory, so lk/../other.llp is real/other.llp; folding the text would drop one silently).
+# Refused as before: a rule hidden on either way, above or at the include (once_hide_first is the one that matters: skipping
+# the second splice would drop the hidden rule from the whole program with no error); a copy of the unit; a cycle.
+n_once=0
+( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --run once_copy.llp ) | sed 's/once_copy/once/' > "$WORK/once_copy.txt"
+grep -q '^T 1 .*clean finish' "$WORK/once_copy.txt" || { echo "once_copy: the hand copy does not run"; cat "$WORK/once_copy.txt"; exit 1; }
+for sc in diamond twice dirs; do
+  ( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --run "once_$sc.llp" ) 2>&1 | sed "s/once_$sc/once/" | diff -u "$WORK/once_copy.txt" - \
+    || { echo "once_$sc: not what the hand copy does"; exit 1; }
+  n_once=$((n_once+1))
+done
+( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --keys manifest.txt ) > "$WORK/once_keys.txt"
+[ "$(awk '$1=="K" && $2 ~ /^once_(diamond|twice|copy|dirs)$/ {print $3}' "$WORK/once_keys.txt" | sort -u | wc -l)" -eq 1 ] \
+  && [ "$(awk '$1=="K" && $2 ~ /^once_(diamond|twice|copy|dirs)$/' "$WORK/once_keys.txt" | wc -l)" -eq 4 ] \
+  || { echo "once: the diamond, the twice-written include, the two directories and the hand copy do not have one key"; cat "$WORK/once_keys.txt"; exit 1; }
+n_once=$((n_once+1))
+[ -L "$ROOT/corpus/once/lk" ] || { echo "once: corpus/once/lk is not a link: once_link would show nothing"; exit 1; }
+( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --run once_link.llp ) > "$WORK/once_link.txt" 2>&1
+grep '^T 1' "$WORK/once_link.txt" | grep 'say_here' | grep -q 'say_there' \
+  || { echo "once_link: one of two files was taken for the other"; cat "$WORK/once_link.txt"; exit 1; }
+n_once=$((n_once+1))
+for s in hide_first:hiding-shadow hide_second:hiding-shadow hide_unit:hiding-shadow copied:rule-duplicate cycle:include-cycle; do
+  name=${s%%:*}; code=${s##*:}
+  ( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --diagnostics "once_$name.llp" ) > "$WORK/once_$name.txt" 2>&1 || true
+  [ "$(grep -c '^error ' "$WORK/once_$name.txt")" -eq 1 ] && grep -q "^error $code " "$WORK/once_$name.txt" \
+    || { echo "once_$name: not one $code"; cat "$WORK/once_$name.txt"; exit 1; }
+  rc=0; ( cd "$ROOT/corpus/once" && "$ROOT/src/metisc" --run "once_$name.llp" ) > /dev/null 2>&1 < /dev/null || rc=$?
+  [ "$rc" -ne 0 ] || { echo "once_$name: --run does not refuse it"; exit 1; }
+  n_once=$((n_once+1))
+done
+( cd "$ROOT/corpus/dup" && "$ROOT/src/metisc" --run dup_diamond.llp ) > "$WORK/once_dup.txt" 2>&1 < /dev/null \
+  && ( cd "$ROOT/corpus/dup" && "$ROOT/src/metisc" --diagnostics dup_diamond.llp ) > "$WORK/once_dup_d.txt" 2>&1 \
+  && ! grep -q '^error ' "$WORK/once_dup_d.txt" \
+  || { echo "dup_diamond: a diamond is spliced once"; cat "$WORK/once_dup.txt" "$WORK/once_dup_d.txt"; exit 1; }
+n_once=$((n_once+1))
+echo "ONCE $n_once/11 (three spliced once as the hand copy; one key; two files behind one folded path kept; five refused; corpus/dup's diamond)"
 
 echo "ALL GATES GREEN"

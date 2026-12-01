@@ -1,0 +1,21 @@
+# the keys of corpus/once (spec/00 §4, include once): the diamond, the twice-written include, the two directories and the hand copy are one program
+case once_diamond
+llp once_diamond.llp
+steps 1
+end
+case once_twice
+llp once_twice.llp
+steps 1
+end
+case once_dirs
+llp once_dirs.llp
+steps 1
+end
+case once_copy
+llp once_copy.llp
+steps 1
+end
+case once_link
+llp once_link.llp
+steps 1
+end

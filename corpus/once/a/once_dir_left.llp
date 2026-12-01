@@ -1,0 +1,9 @@
+% includes the unit it needs
+catalog once_dir_left 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "../once_unit.llp".
+pred l(kind) : w.
+stage act {
+  %% {K} is told.
+  tell [dyn] : warned(K) -o l(K).
+}

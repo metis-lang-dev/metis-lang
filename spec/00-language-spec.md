@@ -120,7 +120,19 @@ comments drop).
 ## 4. Includes (RDDL-style lifting)
 
 `include "path".` splices the included file's DECLS in place,
-recursively; cycles are errors. The path resolves to the first of
+recursively; cycles are errors. A unit is spliced ONCE in a program: at
+its first include, depth first, where nothing is hidden on the way to
+it; a later include of it, also with nothing hidden on the way, adds
+no declaration and no rule (`layers` and `stages` are adopted as
+below). So a unit may include what it needs, whatever else the program
+includes. The unit is the FILE: its real directory (links in the
+directory's path followed) and its name, not the path's text, which
+through a linked directory can name another file; a linked file, or a
+copy, is another unit. Where a rule is hidden on one of the two ways
+(at either include, or at one above it) the splice stays literal, and
+a declaration or rule that comes twice is an error as it always was:
+skipping the second would silently drop what the first one hid.
+The path resolves to the first of
 (the user's ruling, specialist-tree s-404d001f; both toolchains):
 (1) the including file's directory; (2) the catalog root the session
 runs in (the cwd-root rule: $METIS_CATALOG, else the cwd); (3)
@@ -159,9 +171,9 @@ line that starts `name [layer] :`, a known limit: a rule written on
 its stage's opening line stays in that text.
 A stage's blocks merge, in order, and a program has one space of names,
 rules and links, across stages: a name twice, across blocks or includes
-at any depth, is the error `rule-duplicate` (spec/18 §4). Literal inclusion means a unit
-taken twice brings its rules twice, so a diamond of a unit with rules
-is that error too, though it is no cycle.
+at any depth, is the error `rule-duplicate` (spec/18 §4). A unit
+spliced once (above) brings its rules once, so a diamond is not that
+error; where a hiding keeps the second splice literal, it is.
 The includer keeps its own name/version/provenance. `layers` and
 `stages` are ADOPTED from an included file iff the includer omits
 them (domain file included by a generated instance file).

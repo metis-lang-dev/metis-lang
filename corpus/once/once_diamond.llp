@@ -1,0 +1,9 @@
+% a diamond: the unit is spliced once
+catalog once_diamond 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "once_left.llp".
+include "once_right.llp".
+#init seen(pan) 1
+#init tidy 1
+#steps 8
+#seeds 1

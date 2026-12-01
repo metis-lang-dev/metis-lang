@@ -1,0 +1,9 @@
+% clean is hidden above the first splice: the second is not skipped for it, so it is refused
+catalog once_hide_first 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "once_left.llp" hiding (clean).
+include "once_right.llp".
+#init seen(pan) 1
+#init tidy 1
+#steps 8
+#seeds 1

@@ -1,0 +1,12 @@
+% what lk/../other.llp really is
+catalog other_real 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+layers (dyn).
+stages (act).
+namespace u produce (dyn).
+pred there : u.
+pred go_there : u.
+stage act {
+  %% There.
+  say_there [dyn] : go_there -o there.
+}

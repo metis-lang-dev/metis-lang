@@ -1,0 +1,9 @@
+% one file, two directories and two texts of its path
+catalog once_dirs 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "a/once_dir_left.llp".
+include "b/once_dir_right.llp".
+#init seen(pan) 1
+#init tidy 1
+#steps 8
+#seeds 1

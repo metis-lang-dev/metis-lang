@@ -1,0 +1,9 @@
+% includes the unit it needs too
+catalog once_dir_right 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "../a/../once_unit.llp".
+pred r : w.
+stage act {
+  %% It is done.
+  finish [dyn] : tidied -o r.
+}

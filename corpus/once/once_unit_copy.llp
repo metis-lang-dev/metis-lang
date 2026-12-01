@@ -1,0 +1,19 @@
+% the unit everything here includes: a type, predicates, a fact and two rules
+catalog once_unit 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+layers (dyn).
+stages (act).
+type kind {cup pan}.
+namespace w produce (dyn).
+pred seen(kind) : w.
+pred warned(kind) : w.
+pred tidy : w.
+pred tidied : w.
+bwd hot(kind).
+hot(pan).
+stage act {
+  %% {K} is hot.
+  warn [dyn] : seen(K) * hot(K) -o warned(K).
+  %% I tidy.
+  clean [dyn] : tidy -o tidied.
+}

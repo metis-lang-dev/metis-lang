@@ -1,0 +1,12 @@
+% named by the folded text
+catalog other 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+layers (dyn).
+stages (act).
+namespace v produce (dyn).
+pred here : v.
+pred go_here : v.
+stage act {
+  %% Here.
+  say_here [dyn] : go_here -o here.
+}

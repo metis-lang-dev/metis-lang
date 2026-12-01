@@ -1,4 +1,4 @@
-% dup_diamond: one unit taken twice brings its rules twice: refused (a diamond is not a cycle, but it is a duplicate).
+% dup_diamond: one unit on two ways is spliced once, so no rule is named twice (spec/00 §4; refused until 2026-12-01).
 catalog dup_diamond 1.
 provenance text "the duplicate rule scenes (spec/18 §4)" "2026-11-02".
 include "dup_unit.llp".

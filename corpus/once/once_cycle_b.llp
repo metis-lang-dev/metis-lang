@@ -1,0 +1,4 @@
+% the other half of the cycle
+catalog once_cycle_b 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "once_cycle.llp".

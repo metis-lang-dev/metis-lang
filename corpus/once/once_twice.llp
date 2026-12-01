@@ -1,0 +1,11 @@
+% the same include written twice, and the unit itself before what needs it
+catalog once_twice 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "once_unit.llp".
+include "once_unit.llp".
+include "once_left.llp".
+include "once_right.llp".
+#init seen(pan) 1
+#init tidy 1
+#steps 8
+#seeds 1

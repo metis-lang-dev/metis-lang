@@ -1,0 +1,4 @@
+% a cycle is still an error
+catalog once_cycle 1.
+provenance text "a unit included twice (spec/00 §4, include once)" "2026-12-01".
+include "once_cycle_b.llp".
