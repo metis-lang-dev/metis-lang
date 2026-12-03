@@ -369,6 +369,15 @@ metis_rt_status metis_rt_fire(metis_rt* rt, int index, metis_rt_event* ev) {
     });
 }
 
+metis_rt_status metis_rt_mask_clauses(metis_rt* rt, const int* indices, size_t n_indices) {
+    return guard(rt, [&] {
+        if (n_indices && !indices) throw Fail{METIS_RT_EARG, "mask: missing indices"};
+        std::vector<int> mask;
+        if (n_indices) mask.assign(indices, indices + n_indices);
+        rt->need().mask(mask);
+    });
+}
+
 metis_rt_status metis_rt_enabled(metis_rt* rt, int* index, double* weight, size_t cap,
                                  size_t* n) {
     return guard(rt, [&] {

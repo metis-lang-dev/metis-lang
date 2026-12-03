@@ -186,6 +186,12 @@ METIS_RT_API metis_rt_status metis_rt_step(metis_rt* rt, metis_rt_step_result* r
 /* K1: fire wire event `index` if it is in the tier now (a forced row) */
 METIS_RT_API metis_rt_status metis_rt_fire(metis_rt* rt, int index, metis_rt_event* ev);
 
+/* Replace the mask of wire clause indices for this loaded program. Passing
+ * zero indices clears it. The mask applies before weights and quiescence. It
+ * is host configuration and must be rebound after a load or reload. */
+METIS_RT_API metis_rt_status metis_rt_mask_clauses(metis_rt* rt, const int* indices,
+                                                   size_t n_indices);
+
 /* K2: the firing tier, (wire index, weight) in the normative order. Fills
  * up to cap entries; *n = the tier's size (a size query with cap 0). */
 METIS_RT_API metis_rt_status metis_rt_enabled(metis_rt* rt, int* index, double* weight,

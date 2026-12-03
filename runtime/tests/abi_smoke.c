@@ -104,6 +104,17 @@ int main(int argc, char** argv) {
               (w[0] / (w[0] + w[1]) - 0.3) * (w[0] / (w[0] + w[1]) - 0.7) < 1e-12 &&
               (w[0] / (w[0] + w[1]) - 0.3) * (w[0] / (w[0] + w[1]) - 0.7) > -1e-12);
     }
+    {
+        const int mask[] = {0, 1};
+        int index = -1;
+        double weight = 0;
+        CHECK(metis_rt_mask_clauses(rt, mask, 2) == METIS_RT_OK);
+        CHECK(metis_rt_enabled(rt, &index, &weight, 1, &n) == METIS_RT_OK && n == 1 && index == 4);
+        CHECK(metis_rt_fire(rt, 0, &ev) == METIS_RT_ENOTENABLED);
+        CHECK(metis_rt_mask_clauses(rt, &index, 1) == METIS_RT_EARG);
+        CHECK(metis_rt_enabled(rt, &index, &weight, 1, &n) == METIS_RT_OK && n == 1 && index == 4);
+        CHECK(metis_rt_mask_clauses(rt, NULL, 0) == METIS_RT_OK);
+    }
     /* event 4 is the link ab (ua -> ub): not in the tier while ta remains */
     CHECK(metis_rt_fire(rt, 4, &ev) == METIS_RT_ENOTENABLED);
     CHECK(metis_rt_fire(rt, 0, &ev) == METIS_RT_OK && ev.kind == METIS_RT_CLAUSE &&
