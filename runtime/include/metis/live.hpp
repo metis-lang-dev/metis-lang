@@ -106,6 +106,19 @@ class Live {
         fired_ = 0;
     }
 
+    // Replace the host's mask for this loaded program. It is independent of
+    // the counts, rng and snapshot. Validate the whole replacement first.
+    void mask(const std::vector<int>& indices) {
+        std::vector<bool> next(lp_.program.events.size(), false);
+        for (int i : indices) {
+            if (i < 0 || static_cast<size_t>(i) >= next.size() ||
+                lp_.program.events[i].post >= 0)
+                throw std::invalid_argument("mask: not a clause index: " + std::to_string(i));
+            next[i] = true;
+        }
+        masked_ = std::move(next);
+    }
+
     // the firing tier, (wire index, weight) in the normative order. The
     // candidates are the tier index's (keyless + those keyed by a present
     // atom), sorted by canon index: an event left out has a consume atom at
@@ -125,6 +138,7 @@ class Live {
             std::sort(cand.begin(), cand.end(),
                       [this](int x, int y) { return canon_[x] < canon_[y]; });
             for (int i : cand) {
+                if (!masked_.empty() && masked_[i]) continue;
                 const Event& e = lp_.program.events[i];
                 const double n = transition_count(e, dense_);
                 const double w = n ? e.weight * n : 0.0;
@@ -430,6 +444,7 @@ class Live {
     LoadedProgram lp_;
     std::vector<int> canon_, order_;   // wire→canon, canon→wire
     Policy policy_;
+    std::vector<bool> masked_;
     SplitMix64 rng_{0};
     std::vector<TierIndex> tiers_;     // the rarest-atom index (kernel.hpp)
     std::map<Atom, int> counts_;

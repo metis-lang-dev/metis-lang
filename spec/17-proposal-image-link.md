@@ -496,3 +496,46 @@ commands, so a member that wants partner changes explained reads the shared stat
   command, every command it leaves out is a warning, `plan-world-unnamed`. Readings are not checked: they are rightly
   hosted beside the members while another process takes the commands, and a process hosting only readings (an
   operator's) leaves the commands where they are. So a reading left out is still only seen in the plan's listing.
+
+## Proposal: runtime choice declarations
+
+A member can place `choices.yaml` beside `domain.yaml` to declare the stages
+where a runtime may ask a person. The sidecar is host configuration. The image
+and its program key continue to describe the member's executable program. The
+binding and its configuration are part of the trace's replay inputs.
+
+```yaml
+port: choice
+stages:
+  price_remedies:
+    rules: [choose_remedy]
+    when_isolated: sample
+    mode: async
+```
+
+- `port` is `choice`. `stages` maps each member stage name to its declaration.
+  `rules` is a nonempty list of clause names in that stage. Each name covers its
+  ground instances. Unlisted clauses and quiescence links remain eligible.
+- `when_isolated` is `sample` (default) or `refuse`. An unbound stage with
+  `sample` uses ordinary sampling. With `refuse` the runtime refuses to start
+  the composition. An unsupported mode counts as unbound for that stage.
+  A stage where an answer is required for authorization must declare `refuse`.
+- `mode` is `hold` (default) or `async`. A held stage keeps its member at the
+  choice point until an answer or invalidation. An asynchronous stage masks its
+  selected clauses and lets the member continue. Member rules can read
+  `person_chooses` when they need to distinguish the bound path. The Go
+  composition runtime implements async first.
+
+An async runtime masks the declared clause instances before pricing or
+selection, so that ordinary quiescence can still follow. The member produces
+offers and the runtime publishes their option meanings, addressees and premise
+references under a generation. Changed or removed offers retire their
+generations. The runtime validates replies against the open generation and
+delivers the chosen option as an external reading at the next beat. Member
+rules recheck premises when they take the reading. Agency retains authority
+over the resulting deed.
+
+The native trace records the resolved binding, the offered and withdrawn
+generations, replies and readings. Replay feeds the recorded reply at the same
+boundary with the same binding and world inputs. It does not consult the
+person or resample their answer.
