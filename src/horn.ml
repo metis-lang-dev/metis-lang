@@ -15,6 +15,8 @@ type clause = { head : pattern; body : pattern list;
    gets its own depth budget (per call, not per whole derivation). *)
 type db = { by_pred : (string, clause list) Hashtbl.t;
             mutable fresh : int;
+            mutable budget : int;  (* derived_values' bound on fresh; max_int else *)
+            gave_up : (string, unit) Hashtbl.t;  (* preds whose narrowing passed the budget *)
             table : (pattern, string list list) Hashtbl.t;
             active : (pattern, unit) Hashtbl.t;
             facts : (string, fact_index) Hashtbl.t }
@@ -64,13 +66,21 @@ let make clauses =
       if List.for_all ground_fact cls then
         Hashtbl.replace facts k (index_facts cls))
     by_pred;
-  { by_pred; fresh = 0; table = Hashtbl.create 64;
+  { by_pred; fresh = 0; budget = max_int; gave_up = Hashtbl.create 8; table = Hashtbl.create 64;
     active = Hashtbl.create 16; facts }
+
+(* one resolution step (a clause renamed, an answer replayed); past the
+   budget a narrowing query gives up (derived_values) *)
+exception Budget
+
+let tick db =
+  db.fresh <- db.fresh + 1;
+  if db.fresh > db.budget then raise Budget
 
 let rename db cl =
   if cl.vars = [] then cl
   else begin
-    db.fresh <- db.fresh + 1;
+    tick db;
     let m = List.map (fun v ->
         (v, Printf.sprintf "?%s@%d" v db.fresh)) cl.vars in
     let r (p, args) =
@@ -133,7 +143,7 @@ let rec solve db goals subst depth k =
       | None -> resolve db g rest subst depth k  (* re-entrant: plain SLD *)
       | Some answers ->
         List.exists (fun ans ->
-            db.fresh <- db.fresh + 1;
+            tick db;
             let inst = List.map (fun a ->
                 if is_qvar a then Printf.sprintf "%s@%d" a db.fresh
                 else a) ans in
@@ -212,9 +222,15 @@ let derivable db goal =
    predicate matching the pattern (its other ?-variables free), first-
    seen; None when the predicate is not fact-indexed — the grounder's
    guard-first binding (eval-perf step 2h) *)
-let fact_values db (pred, args) v =
+(* the resolution steps a derived guard's narrowing query may take: an open
+   query on a cyclic relation (check.py's flaw rows: outranks made a cycle)
+   leaves the variant table for plain SLD, exponential to its depth bound;
+   past this the guard narrows nothing and the type is enumerated as before *)
+let derived_budget = 200_000
+
+let rec fact_values db (pred, args) v =
   match Hashtbl.find_opt db.facts pred with
-  | None -> None
+  | None -> derived_values db (pred, args) v
   | Some fx ->
     let pos = ref (-1) in
     List.iteri (fun i a -> if a = v && !pos < 0 then pos := i) args;
@@ -226,6 +242,38 @@ let fact_values db (pred, args) v =
         end)
       (fact_answers fx (pred, args) (variant args));
     Some (List.rev !out)
+
+(* the same for a derived predicate (a bwd with rules): the values v takes
+   in the guard's own answers, through the variant table, so a rule whose
+   variables are bound by a derived guard enumerates its answers instead of
+   the product of its variables' types (offer.llp's local_offer: deed x
+   class x quality x level x class, each combination tested at the leaf).
+   A superset of the values the leaf accepts (it derives the same guard
+   with v bound), so the events and their order are unchanged. None when
+   an answer leaves v unbound (a quantified fact), the query fails or it
+   passes derived_budget (then never again for that predicate): the type
+   is enumerated as before. *)
+and derived_values db (pred, args) v =
+  if not (Hashtbl.mem db.by_pred pred) || not (List.mem v args)
+     || Hashtbl.mem db.gave_up pred then None
+  else
+    let seen = Hashtbl.create 16 and out = ref [] and open_ = ref false in
+    let saved = db.budget in
+    db.budget <- db.fresh + derived_budget;
+    let r = match solve db [ (pred, args) ] [] depth_bound (fun s ->
+        let c = walk v s in
+        if is_qvar c then (open_ := true; true)
+        else begin
+          if not (Hashtbl.mem seen c) then begin
+            Hashtbl.add seen c (); out := c :: !out
+          end;
+          false
+        end) with
+      | exception Budget -> Hashtbl.replace db.gave_up pred (); None
+      | exception _ -> None
+      | _ -> if !open_ then None else Some (List.rev !out) in
+    db.budget <- saved;
+    r
 
 let solutions db goals =
   let vs = List.sort_uniq compare

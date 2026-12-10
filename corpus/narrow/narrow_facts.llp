@@ -1,0 +1,23 @@
+% corpus/narrow (gate 29): the same rule, the guard's answers written as facts.
+catalog narrow 1.
+layers (dyn).
+stages (act).
+type thing {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29}.
+type place {p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p16 p17 p18 p19 p20 p21 p22 p23 p24 p25 p26 p27 p28 p29}.
+namespace w produce (dyn).
+bwd at(thing, place).
+bwd near(place, place).
+bwd trip(thing, place, place, thing, place).
+pred go(thing, place) : w.
+pred moved(thing, place) : w.
+at(t1, p1). at(t2, p2). at(t3, p2). at(t4, p3).
+near(p1, p2). near(p2, p3). near(p3, p1).
+trip(t1, p1, p2, t2, p3).
+trip(t1, p1, p2, t3, p3).
+trip(t2, p2, p3, t4, p1).
+trip(t3, p2, p3, t4, p1).
+trip(t4, p3, p1, t1, p2).
+stage act {
+  %% five variables bound by one guard: thing x place x place x thing x place = 24.3M combinations
+  ride [dyn] : go(T, P) * $trip(T, P, Q, U, R) -o moved(U, R).
+}

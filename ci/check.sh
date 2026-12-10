@@ -752,4 +752,24 @@ done
 n_once=$((n_once+1))
 echo "ONCE $n_once/11 (three spliced once as the hand copy; one key; two files behind one folded path kept; five refused; corpus/dup's diamond)"
 
+echo "== 29. a derived guard narrows its variables: the grounder reads its answers, not its variables' product"
+# corpus/narrow: ride's five variables are bound by trip(..), a bwd with a rule (narrow_derived) or the same answers as facts
+# (narrow_facts). The wires are the same. Before, a derived guard was checked only at the leaf of the full product (24.3M
+# combinations here; nina-narratives' offer.llp: 26 s of the ontology world's 37): bounded by a timeout, it must finish.
+for f in derived facts; do
+  ( cd "$ROOT/corpus/narrow" && timeout 30 "$ROOT/src/metisc" --wire "narrow_$f.llp" ) > "$WORK/narrow_$f.txt" \
+    || { echo "narrow_$f: no wire within 30 s"; exit 1; }
+done
+diff -u "$WORK/narrow_facts.txt" "$WORK/narrow_derived.txt" || { echo "narrow: a derived guard grounds other events than its facts"; exit 1; }
+[ "$(grep -c '^E ' "$WORK/narrow_derived.txt")" = 5 ] || { echo "narrow: not the five rides"; cat "$WORK/narrow_derived.txt"; exit 1; }
+# narrow_cycle: the guard is a cyclic relation (reach over a ring with chords): its open query leaves the variant table
+# for plain SLD (check.py's flaw rows made one), so the narrowing gives up at its budget and the type is enumerated
+# as before; the wire is the closure's, written as facts
+for f in narrow_cycle narrow_cycle_facts; do
+  ( cd "$ROOT/corpus/narrow" && timeout 30 "$ROOT/src/metisc" --wire "$f.llp" ) > "$WORK/$f.txt" \
+    || { echo "$f: no wire within 30 s"; exit 1; }
+done
+diff -u "$WORK/narrow_cycle_facts.txt" "$WORK/narrow_cycle.txt" || { echo "narrow_cycle: a cyclic guard grounds other events than its closure"; exit 1; }
+echo "NARROW 5/5 (the derived guard's wire = its facts'; five rides; within the bound; a cyclic guard = its closure, within the bound)"
+
 echo "ALL GATES GREEN"
