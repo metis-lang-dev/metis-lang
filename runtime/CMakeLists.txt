@@ -51,6 +51,8 @@ add_executable(metis_rt_conformance tests/conformance.c)
 target_link_libraries(metis_rt_conformance PRIVATE metis_rt)
 add_executable(metis_rt_abi_smoke tests/abi_smoke.c)
 target_link_libraries(metis_rt_abi_smoke PRIVATE metis_rt)
+add_executable(metis_rt_program_table tests/program_table.c)
+target_link_libraries(metis_rt_program_table PRIVATE metis_rt)
 
 enable_testing()
 
@@ -60,6 +62,9 @@ add_test(NAME conformance
   COMMAND metis_rt_conformance ${METIS_CORPUS}/ir_goldens.txt
                                ${METIS_CORPUS}/goldens.txt
                                ${METIS_CORPUS}/sample_goldens.txt)
+# ABI 4: the program read back, and its program_key
+add_test(NAME program_table
+  COMMAND metis_rt_program_table ${METIS_FIXTURES}/live_weights.wire)
 # the live handle through the C ABI, in C
 add_test(NAME abi_smoke
   COMMAND metis_rt_abi_smoke ${METIS_FIXTURES}/live_cascade.wire

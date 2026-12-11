@@ -3,6 +3,7 @@
 // the header-only runtime, compiled once, with nothing thrown across.
 #include "metis_rt.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -19,6 +20,7 @@
 #include "metis/ir.hpp"
 #include "metis/live.hpp"
 #include "metis/loader.hpp"
+#include "metis/program_key.hpp"
 #include "metis/sample_golden.hpp"
 
 struct metis_rt_view {
@@ -126,6 +128,15 @@ struct metis_rt {
     std::vector<metis_rt_count> counts;
     std::map<std::string, int> counts_store;
     std::string stage_name;
+    // the program itself (ABI 4)
+    std::unique_ptr<metis::Sha256> body;   // the canonical body's digest, at the first key
+    std::string atom_name;
+    std::vector<const char*> names;
+
+    void loaded(std::unique_ptr<metis::Live> l) {
+        live = std::move(l);
+        body.reset();
+    }
 
     metis::Live& need() {
         if (!live) throw Fail{METIS_RT_ENOPROGRAM, "no program loaded"};
@@ -281,7 +292,7 @@ metis_rt_status metis_rt_load(metis_rt* rt, const char* wire_path, const int* ca
         std::vector<std::string> gaps;
         rt->price(*live, gaps);
         live->seed(rt->seed);
-        rt->live = std::move(live);
+        rt->loaded(std::move(live));
         rt->unbound = std::move(gaps);
     });
 }
@@ -302,7 +313,7 @@ metis_rt_status metis_rt_reload(metis_rt* rt, const char* wire_path, const int* 
             throw Fail{METIS_RT_EUNBOUND, "reload refused, the old program serves on: "
                                           "unbound weight port '" + gaps.front() + "'"};
         live->seed(rt->seed);
-        rt->live = std::move(live);
+        rt->loaded(std::move(live));
         rt->unbound.clear();
     });
 }
@@ -503,6 +514,137 @@ metis_rt_status metis_rt_likelihood(metis_rt* rt, const char* from_snapshot, int
             observed[atoms[i]] = counts[i];
         }
         *likelihood = rt->priced().likelihood(from_snapshot, steps, observed);
+    });
+}
+
+}  // extern "C"
+
+/* ---- the program itself (ABI 4) ---------------------------------------- */
+
+// the kernel's (atom, count) pairs are read in place as metis_rt_atom_count
+static_assert(sizeof(std::pair<metis::Atom, int>) == sizeof(metis_rt_atom_count) &&
+                  offsetof(metis_rt_atom_count, n) == sizeof(metis::Atom),
+              "metis::Counts and metis_rt_atom_count differ in layout");
+
+namespace {
+const metis_rt_atom_count* in_place(const metis::Counts& c) {
+    return c.empty() ? nullptr : reinterpret_cast<const metis_rt_atom_count*>(c.data());
+}
+}  // namespace
+
+extern "C" {
+
+metis_rt_status metis_rt_event_at(metis_rt* rt, size_t i, metis_rt_event_def* def) {
+    return guard(rt, [&] {
+        if (!def) throw Fail{METIS_RT_EARG, "event_at: output"};
+        const metis::Live& l = rt->need();
+        const auto& evs = l.program().program.events;
+        if (i >= evs.size())
+            throw Fail{METIS_RT_EARG, "event_at: no event " + std::to_string(i) + " of " +
+                                          std::to_string(evs.size())};
+        const metis::Event& e = evs[i];
+        def->canon = l.canon(static_cast<int>(i));
+        def->kind = e.post >= 0 ? METIS_RT_LINK : METIS_RT_CLAUSE;
+        def->stage = e.stage;
+        def->post = e.post;
+        def->weight = e.weight;
+        def->name = e.name.c_str();
+        def->consume = in_place(e.consume);
+        def->n_consume = e.consume.size();
+        def->produce = in_place(e.produce);
+        def->n_produce = e.produce.size();
+        def->persist = in_place(e.persist);
+        def->n_persist = e.persist.size();
+    });
+}
+
+metis_rt_status metis_rt_n_atoms(metis_rt* rt, size_t* n) {
+    return guard(rt, [&] {
+        if (!n) throw Fail{METIS_RT_EARG, "n_atoms: output"};
+        *n = rt->need().program().atoms.names.size();
+    });
+}
+
+metis_rt_status metis_rt_atom_name(metis_rt* rt, uint32_t atom, const char** name) {
+    return guard(rt, [&] {
+        if (!name) throw Fail{METIS_RT_EARG, "atom_name: output"};
+        const auto& names = rt->need().program().atoms.names;
+        if (atom >= names.size()) throw Fail{METIS_RT_EARG, "atom_name: no atom " + std::to_string(atom)};
+        rt->atom_name = names[atom];   // the interner's vector may grow and move it
+        *name = rt->atom_name.c_str();
+    });
+}
+
+metis_rt_status metis_rt_atom_id(metis_rt* rt, const char* name, uint32_t* atom, int* found) {
+    return guard(rt, [&] {
+        if (!name || !atom || !found) throw Fail{METIS_RT_EARG, "atom_id: a name, and outputs"};
+        const auto& ids = rt->need().program().atoms.ids;
+        const auto it = ids.find(name);
+        *found = it != ids.end();
+        if (*found) *atom = it->second;
+    });
+}
+
+metis_rt_status metis_rt_stages(metis_rt* rt, const char* const** names, size_t* n,
+                                int* init_stage) {
+    return guard(rt, [&] {
+        if (!names || !n || !init_stage) throw Fail{METIS_RT_EARG, "stages: outputs"};
+        const auto& p = rt->need().program().program;
+        rt->names.clear();
+        for (const auto& s : p.stage_names) rt->names.push_back(s.c_str());
+        *names = rt->names.data();
+        *n = rt->names.size();
+        *init_stage = p.init_stage;
+    });
+}
+
+metis_rt_status metis_rt_init(metis_rt* rt, const metis_rt_atom_count** init, size_t* n) {
+    return guard(rt, [&] {
+        if (!init || !n) throw Fail{METIS_RT_EARG, "init: outputs"};
+        const auto& c = rt->need().program().program.init;
+        *init = in_place(c);
+        *n = c.size();
+    });
+}
+
+metis_rt_status metis_rt_ports(metis_rt* rt, const char* kind, const char* const** names,
+                               size_t* n) {
+    return guard(rt, [&] {
+        if (!kind || !names || !n) throw Fail{METIS_RT_EARG, "ports: a kind, and outputs"};
+        const auto& lp = rt->need().program();
+        const std::string k = kind;
+        const std::vector<std::string>* ports = k == "in"       ? &lp.ports_in
+                                                : k == "out"    ? &lp.ports_out
+                                                : k == "guard"  ? &lp.ports_guard
+                                                : k == "weight" ? &lp.ports_weight
+                                                                : nullptr;
+        if (!ports) throw Fail{METIS_RT_EARG, "ports: no kind '" + k + "' (in|out|guard|weight)"};
+        rt->names.clear();
+        for (const auto& s : *ports) rt->names.push_back(s.c_str());
+        *names = rt->names.data();
+        *n = rt->names.size();
+    });
+}
+
+metis_rt_status metis_rt_program_key(metis_rt* rt, const char* stage, const metis_rt_count* counts,
+                                     size_t n, char key[65]) {
+    return guard(rt, [&] {
+        if (!key || (n && !counts)) throw Fail{METIS_RT_EARG, "program_key: counts, and an output"};
+        const auto& lp = rt->need().program();
+        const auto& p = lp.program;
+        if (!rt->body) rt->body = std::make_unique<metis::Sha256>(metis::body_digest(p, lp.atoms));
+        std::map<std::string, int> m;
+        if (counts) {
+            for (size_t i = 0; i < n; ++i) {
+                if (!counts[i].atom) throw Fail{METIS_RT_EARG, "program_key: a NULL atom"};
+                m[counts[i].atom] += counts[i].n;
+            }
+        } else {
+            for (const auto& [a, c] : p.init) m[lp.atoms.names[a]] += c;
+        }
+        const std::string s = stage ? std::string(stage) : p.stage_names.at(p.init_stage);
+        const std::string k = metis::program_key(*rt->body, s, m);
+        std::memcpy(key, k.c_str(), 65);
     });
 }
 
