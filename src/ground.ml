@@ -121,6 +121,18 @@ let ground_budget () =
       | Some n -> Some n
       | None -> failwith ("METIS_GROUND_BUDGET: not an integer: " ^ b))
 
+(* A SCHEMA'S OWN BOUND (metis-lang #3): with no budget set, one schema that would ground more than this is refused
+   with the same words, instead of building millions of events (a variable that shares no atom with the others
+   multiplies the rule by its whole type) and failing later as a stack overflow with no name. METIS_GROUND_SCHEMA_MAX
+   sets it; 0 lifts it. *)
+let schema_max () =
+  match Sys.getenv_opt "METIS_GROUND_SCHEMA_MAX" with
+  | None | Some "" -> Some 1_000_000
+  | Some b -> (match int_of_string_opt (String.trim b) with
+      | Some 0 -> None
+      | Some n -> Some n
+      | None -> failwith ("METIS_GROUND_SCHEMA_MAX: not an integer: " ^ b))
+
 let over (sc : Catalog.clause_schema) types limit =
   let sizes = String.concat ", " (List.map (fun (v, t) ->
       Printf.sprintf "%s: %s %d" v t
@@ -160,7 +172,9 @@ let ground cat init_atoms =
       match e.e_payload with
       | Catalog.PSchema sc ->
         let cell = List.assoc sc.cs_stage !stages in
-        let limit = Option.map (fun b -> b - !n) budget in
+        let limit = match budget with
+          | Some b -> Some (b - !n)
+          | None -> schema_max () in
         let substs =
           try substitutions ?limit sc.cs_vars sc.cs_distinct sc.cs_guards
                 cat.k_types horn

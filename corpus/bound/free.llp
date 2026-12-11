@@ -1,0 +1,16 @@
+% corpus/bound (gate 30, metis-lang #3): a rule whose read-only premise shares no variable with the rest grounds over
+% the product of every type it names (30^5 = 24.3M here). Unbounded, such a rule overflowed the stack while its
+% director was wired, with no name in the error. It must be refused by its own name, with its variables' sizes.
+catalog bound 1.
+layers (dyn).
+stages (act).
+type thing {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29}.
+type place {p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p16 p17 p18 p19 p20 p21 p22 p23 p24 p25 p26 p27 p28 p29}.
+namespace w produce (dyn).
+pred idea(thing, place) : w.
+pred note(thing, place, thing) : w.
+pred held(thing, place) : w.
+stage act {
+  %% held back while any note stands
+  free_note [dyn] : idea(A, B) * $note(C, D, E) -o held(A, B).
+}

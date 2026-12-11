@@ -156,18 +156,31 @@ let script_json (name, relation, text, clauses, preds) extra_missing =
                                            @ extra_missing)));
                       ("atom_doc", PL (List.filter_map (fun (n, d) -> if d = "" then Some (PS n) else None) preds))])]
 
+(* tail-recursive maps: a program's events can number in the millions, and the stdlib's List.map, mapi and
+   concat_map (OCaml < 5.1) overflow the 8 MB stack at about a million (metis-lang #3) *)
+let tmap f l = List.rev (List.rev_map f l)
+let tmapi f l = List.rev (snd (List.fold_left (fun (i, acc) x -> (i + 1, f i x :: acc)) (0, []) l))
+
 let emit ~program ~extensions ~cat ~prog ~init ~steps ~queries =
   let lines = rule_lines (program :: extensions) in
   let canon_tbl = Refsample.canonical_events prog in
-  let canon_of ev =
-    let r = ref (-1) in
-    Array.iteri (fun j (row : Refsample.event_row) -> if !r < 0 && row.ev == ev then r := j) canon_tbl;
-    if !r < 0 then Array.iteri (fun j (row : Refsample.event_row) ->
-        if !r < 0 && row.ev.Ground.ev_name = ev.Ground.ev_name then r := j) canon_tbl;
-    !r in
-  let rows = List.concat_map (fun (s, evs) -> List.map (fun ev -> ("clause", s, ev)) evs) prog.Ground.stages
-             @ List.map (fun (ev : Ground.event) -> ("link", Option.value ev.ev_pre ~default:"", ev)) prog.Ground.links in
-  let events = List.mapi (fun i (kind, stage, (ev : Ground.event)) ->
+  (* an event's row in the canonical table: the row holding this very event, else the first of its name. By table,
+     not by a scan per event (that was quadratic in the program's size) *)
+  let canon_by_name : (string, int list) Hashtbl.t = Hashtbl.create 1024 in
+  for j = Array.length canon_tbl - 1 downto 0 do
+    let n = canon_tbl.(j).Refsample.ev.Ground.ev_name in
+    Hashtbl.replace canon_by_name n (j :: Option.value ~default:[] (Hashtbl.find_opt canon_by_name n))
+  done;
+  let canon_of (ev : Ground.event) =
+    match Hashtbl.find_opt canon_by_name ev.ev_name with
+    | None | Some [] -> -1
+    | Some (first :: _ as js) ->
+      (match List.find_opt (fun j -> canon_tbl.(j).Refsample.ev == ev) js with Some j -> j | None -> first) in
+  let rows = List.rev_append   (* the clauses, newest first from the fold, turned back in front of the links *)
+      (List.fold_left (fun acc (s, evs) ->
+           List.fold_left (fun acc ev -> ("clause", s, ev) :: acc) acc evs) [] prog.Ground.stages)
+      (tmap (fun (ev : Ground.event) -> ("link", Option.value ev.ev_pre ~default:"", ev)) prog.Ground.links) in
+  let events = tmapi (fun i (kind, stage, (ev : Ground.event)) ->
       let rule = rule_of ev.ev_name in
       let (w, tags) = match Hashtbl.find_opt lines rule with Some x -> x | None -> ("", []) in
       PO ([("i", PI i); ("canon", PI (canon_of ev)); ("name", PS ev.ev_name); ("rule", PS rule);
@@ -176,7 +189,8 @@ let emit ~program ~extensions ~cat ~prog ~init ~steps ~queries =
   (* the cards (cards.cards): the served one, then each catalog beside it that extends it or shares an include *)
   let served = scan program in
   let cname = cat.Catalog.k_name in      (* the served catalog's: an extension merged in is plant+visitor (admit) *)
-  let own = List.map (fun (_, _, (ev : Ground.event)) -> ev.ev_name) rows in
+  let own : (string, unit) Hashtbl.t = Hashtbl.create 1024 in
+  List.iter (fun (_, _, (ev : Ground.event)) -> Hashtbl.replace own ev.ev_name ()) rows;
   let cards = match served with
     | None -> []
     | Some sv ->
@@ -198,12 +212,12 @@ let emit ~program ~extensions ~cat ~prog ~init ~steps ~queries =
                         let (ecat, _) = Compile.compile ~base:(cat, base_ast) (resolved c.s_file) in
                         Ground.ground (Catalog.admit cat ecat) init
                       | _ -> let (scat, _) = Compile.compile (resolved c.s_file) in Ground.ground scat init in
-                    let evs = ref [] in
+                    let evs : (string, Ground.event) Hashtbl.t = Hashtbl.create 64 in
                     List.iter (fun (ev : Ground.event) ->
-                        if not (List.mem ev.ev_name own) && not (List.mem_assoc ev.ev_name !evs) then
-                          evs := !evs @ [(ev.ev_name, ev)]) (Ground.events p);
-                    let names = List.sort compare (List.map fst !evs) in
-                    Ok (names, List.map (fun n -> let ev = List.assoc n !evs in
+                        if not (Hashtbl.mem own ev.ev_name) && not (Hashtbl.mem evs ev.ev_name) then
+                          Hashtbl.replace evs ev.ev_name ev) (Ground.events p);
+                    let names = List.sort compare (Hashtbl.fold (fun n _ acc -> n :: acc) evs []) in
+                    Ok (names, tmap (fun n -> let ev = Hashtbl.find evs n in
                                           PO [("name", PS n); ("consume", mset ev.Ground.ev_consume);
                                               ("produce", mset ev.ev_produce); ("persist", mset ev.ev_persist)]) names)
                   with e -> Error (error_code e) in

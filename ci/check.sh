@@ -772,4 +772,19 @@ done
 diff -u "$WORK/narrow_cycle_facts.txt" "$WORK/narrow_cycle.txt" || { echo "narrow_cycle: a cyclic guard grounds other events than its closure"; exit 1; }
 echo "NARROW 5/5 (the derived guard's wire = its facts'; five rides; within the bound; a cyclic guard = its closure, within the bound)"
 
+echo "== 30. a schema's own bound (metis-lang #3): a rule over the product of unbound types is refused by its name"
+# corpus/bound/free.llp: a read-only premise that shares no variable (30^5 events). Before, a director with such a rule
+# overflowed the stack while it was wired ("no wire: Stack overflow", no name). Now: refused at once, named, with
+# its variables' sizes; the same rule bound by a narrower atom wires (27000 events); METIS_GROUND_SCHEMA_MAX moves the bound.
+( cd "$ROOT/corpus/bound" && timeout 30 "$ROOT/src/metisc" --wire free.llp ) > "$WORK/bound_free.txt" 2>&1 \
+  && { echo "bound: free_note wired, the bound did not refuse it"; exit 1; }
+grep -q "ground-budget: free_note grounds more than 1000000 events over its variables (A: thing 30, B: place 30, C: thing 30, D: place 30, E: thing 30)" "$WORK/bound_free.txt" \
+  || { echo "bound: free_note not refused by its name"; cat "$WORK/bound_free.txt"; exit 1; }
+( cd "$ROOT/corpus/bound" && timeout 30 "$ROOT/src/metisc" --wire bound.llp ) > "$WORK/bound_ok.txt" \
+  || { echo "bound: bound_note did not wire"; exit 1; }
+[ "$(grep -c '^E ' "$WORK/bound_ok.txt")" = 27000 ] || { echo "bound: bound_note is not 27000 events"; exit 1; }
+( cd "$ROOT/corpus/bound" && METIS_GROUND_SCHEMA_MAX=100 timeout 30 "$ROOT/src/metisc" --wire bound.llp ) > "$WORK/bound_low.txt" 2>&1 \
+  && { echo "bound: METIS_GROUND_SCHEMA_MAX=100 did not refuse bound_note"; exit 1; }
+echo "BOUND 3/3 (refused by name with sizes; the bound rule wires; the bound moves)"
+
 echo "ALL GATES GREEN"
