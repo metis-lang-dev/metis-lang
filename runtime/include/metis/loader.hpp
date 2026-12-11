@@ -37,10 +37,22 @@ struct LoadedProgram {
 // Reads one program (N header through the records that follow it);
 // stops before any non-program record. Returns ok=false with a
 // message on malformed input — loading is admission's last gate.
-inline LoadedProgram load_program(std::istream& in) {
+// `events_hint`: the event count when the caller knows it (the
+// sidecar's), so the event table and its weight refs are allocated
+// once at their size: grown by doubling they keep up to twice it, and
+// both the old and the new table at the last growth (a 170 000-event
+// program: 61 MB of tables at the peak for 31 MB of events).
+inline LoadedProgram load_program(std::istream& in,
+                                  size_t events_hint = 0) {
     LoadedProgram lp;
+    if (events_hint) {
+        lp.program.events.reserve(events_hint);
+        lp.refs.reserve(events_hint);
+    }
     bool seen_n = false;
     std::string line;
+    // an event's atom lists, parsed here and copied out at their size
+    std::vector<std::pair<Atom, int>> scratch[3];
     while (in.peek() != EOF) {
         std::streampos pos = in.tellg();
         if (!std::getline(in, line)) break;
@@ -63,6 +75,7 @@ inline LoadedProgram load_program(std::istream& in) {
             ls >> e.stage >> e.post >> e.weight >> e.name;
             std::string tok;
             int sec = 0;                     // 1=c 2=o 3=p 4=w
+            for (auto& s : scratch) s.clear();
             while (ls >> tok) {
                 if (tok == ";") { sec = 0; continue; }
                 if (sec == 0) {
@@ -82,10 +95,11 @@ inline LoadedProgram load_program(std::istream& in) {
                 int n;
                 std::string a = tok;
                 ls >> n;
-                auto& dst = sec == 1 ? e.consume
-                          : sec == 2 ? e.produce : e.persist;
-                dst.emplace_back(lp.atoms.get(a), n);
+                scratch[sec - 1].emplace_back(lp.atoms.get(a), n);
             }
+            e.consume.assign(scratch[0].begin(), scratch[0].end());
+            e.produce.assign(scratch[1].begin(), scratch[1].end());
+            e.persist.assign(scratch[2].begin(), scratch[2].end());
             lp.program.events.push_back(std::move(e));
             lp.refs.push_back(std::move(ref));
         } else if (tag == "I") {
@@ -116,6 +130,9 @@ inline LoadedProgram load_program(std::istream& in) {
         lp.error = "no program record (N) found";
         return lp;
     }
+    // no hint, or a wrong one: the tables at their size all the same
+    lp.program.events.shrink_to_fit();
+    lp.refs.shrink_to_fit();
     lp.ok = true;
     return lp;
 }

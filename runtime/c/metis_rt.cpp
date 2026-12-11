@@ -180,7 +180,7 @@ std::unique_ptr<metis::Live> build(const char* wire_path, const int* canon, size
     if (!wire_path) throw Fail{METIS_RT_EARG, "no wire path"};
     std::ifstream in(wire_path);
     if (!in) throw Fail{METIS_RT_EIO, std::string("cannot open ") + wire_path};
-    metis::LoadedProgram lp = metis::load_program(in);
+    metis::LoadedProgram lp = metis::load_program(in, canon ? n_canon : 0);
     if (!lp.ok) throw Fail{METIS_RT_ELOAD, std::string(wire_path) + ": " + lp.error};
     if (stage_names) {
         if (n_stages != lp.program.stage_names.size())
