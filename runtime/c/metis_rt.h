@@ -46,7 +46,7 @@ extern "C" {
 #endif
 
 /* bumped on any incompatible change to this header */
-#define METIS_RT_ABI_VERSION 3
+#define METIS_RT_ABI_VERSION 4
 
 typedef enum {
     METIS_RT_OK = 0,           /* the call did what it says */
@@ -261,6 +261,67 @@ METIS_RT_API metis_rt_status metis_rt_likelihood(metis_rt* rt, const char* from_
                                                  int steps, const char* const* atoms,
                                                  const int* counts, size_t n,
                                                  double* likelihood);
+
+/* ---- the program itself (ABI 4): read-only, what the artifact loaded ----
+ * The runtime's own event table, for a host that reasons about the rules
+ * without firing them (a planner, an explanation, which events make an
+ * atom): it keeps no second copy. Atoms are the program's interned ids;
+ * their names come from metis_rt_atom_name. Every pointer below points into
+ * the loaded program and stays valid until the handle loads, reloads or is
+ * freed, except metis_rt_atom_name's (until the next call on the handle). */
+
+typedef struct {
+    uint32_t atom;             /* an id: metis_rt_atom_name */
+    int n;
+} metis_rt_atom_count;
+
+/* wire event i as it was loaded */
+typedef struct {
+    int canon;                 /* its normative index */
+    metis_rt_kind kind;        /* METIS_RT_CLAUSE or METIS_RT_LINK */
+    int stage;                 /* its stage */
+    int post;                  /* a link's destination; -1 */
+    double weight;             /* the wire's weight */
+    const char* name;          /* "rule[V=val,...]" */
+    const metis_rt_atom_count* consume;   /* sorted by atom id */
+    size_t n_consume;
+    const metis_rt_atom_count* produce;
+    size_t n_produce;
+    const metis_rt_atom_count* persist;
+    size_t n_persist;
+} metis_rt_event_def;
+
+METIS_RT_API metis_rt_status metis_rt_event_at(metis_rt* rt, size_t i,
+                                                metis_rt_event_def* def);
+
+/* the atoms the program has interned: the loaded ones, and any a do-line
+ * or a restore named since (ids are never reused) */
+METIS_RT_API metis_rt_status metis_rt_n_atoms(metis_rt* rt, size_t* n);
+METIS_RT_API metis_rt_status metis_rt_atom_name(metis_rt* rt, uint32_t atom,
+                                                const char** name);
+/* *found = 0 (and *atom untouched) when the program has no such atom */
+METIS_RT_API metis_rt_status metis_rt_atom_id(metis_rt* rt, const char* name,
+                                              uint32_t* atom, int* found);
+
+/* the stages by index (the names the load gave), and the initial one */
+METIS_RT_API metis_rt_status metis_rt_stages(metis_rt* rt, const char* const** names,
+                                             size_t* n, int* init_stage);
+
+/* the program's I record: its initial counts, sorted by atom id */
+METIS_RT_API metis_rt_status metis_rt_init(metis_rt* rt, const metis_rt_atom_count** init,
+                                           size_t* n);
+
+/* the B manifest's ports of one kind: "in", "out", "guard" or "weight" */
+METIS_RT_API metis_rt_status metis_rt_ports(metis_rt* rt, const char* kind,
+                                            const char* const** names, size_t* n);
+
+/* metispy's program_key of this program grounded at (stage, counts): 64
+ * hex digits and a NUL in key. The canonical body is hashed once per load
+ * and only its digest kept. stage NULL: the program's initial stage; counts
+ * NULL: its I record (so both NULL is the bundle key, the sidecar's). */
+METIS_RT_API metis_rt_status metis_rt_program_key(metis_rt* rt, const char* stage,
+                                                  const metis_rt_count* counts, size_t n,
+                                                  char key[65]);
 
 #ifdef __cplusplus
 }
