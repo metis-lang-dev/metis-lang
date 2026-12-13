@@ -264,7 +264,7 @@
    "rule": "decide",
    "kind": "link",
    "stage": "safety",
-   "line": ""
+   "line": "Nothing calls for a yield, the controls are mine: I go on with the plan."
   },
   {
    "i": 28,
@@ -273,7 +273,7 @@
    "rule": "back",
    "kind": "link",
    "stage": "progress",
-   "line": ""
+   "line": "The plan is made: the next beat starts with safety."
   }
  ],
  "cards": [

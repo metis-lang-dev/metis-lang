@@ -67,12 +67,15 @@ let words doc =
 
 let resolved f = Compile.resolve_includes (Parser.parse_file f) (Filename.dirname f)
 
-(* artifact.rule_lines: rule name -> its words and tags, over the files with their includes spliced *)
+(* artifact.rule_lines: rule name -> its words and tags, over the files with their includes spliced. A link rule
+   (`qui`) has its %% line as a stage rule does: a host that narrates what fired says it too (it was "", so a
+   pursuit's verdict, which is a link rule's, could not be said in its own words) *)
 let rule_lines files =
   let tbl = Hashtbl.create 64 in
   List.iter (fun f ->
       List.iter (function
           | DStage s -> List.iter (fun r -> Hashtbl.replace tbl r.rname (words r.rdoc)) s.srules
+          | DLink l -> Hashtbl.replace tbl l.lname (words l.ldoc)
           | _ -> ()) (resolved f).cdecls) files;
   tbl
 

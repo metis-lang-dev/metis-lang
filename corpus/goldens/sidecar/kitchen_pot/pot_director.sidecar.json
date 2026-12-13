@@ -7583,7 +7583,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 840,
@@ -7592,7 +7592,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 841,
@@ -7601,7 +7601,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 842,
@@ -7610,7 +7610,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 843,
@@ -7619,7 +7619,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 844,
@@ -7628,7 +7628,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 845,
@@ -7637,7 +7637,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 846,
@@ -7646,7 +7646,7 @@
    "rule": "to_settle",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A release is left over."
   },
   {
    "i": 847,
@@ -7655,7 +7655,7 @@
    "rule": "to_settle_want",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A request is in."
   },
   {
    "i": 848,
@@ -7664,7 +7664,7 @@
    "rule": "to_settle_want",
    "kind": "link",
    "stage": "act",
-   "line": ""
+   "line": "A request is in."
   },
   {
    "i": 849,
@@ -7673,7 +7673,7 @@
    "rule": "from_settle",
    "kind": "link",
    "stage": "settle",
-   "line": ""
+   "line": "Back to the beat."
   }
  ],
  "cards": [
