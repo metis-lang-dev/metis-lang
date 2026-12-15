@@ -1,0 +1,10 @@
+# composition — the prune over a port of a tree of kinds (spec 21 §11): it reaches only the classes of the kinds it uses
+name: prune_tree
+capacity: capacity.llp
+protocol: iface/protocol_domain.llp
+specialists: [g]
+direct: tree_director
+world: {out: [tick__stop]}
+resources: {hand: 1}
+response: 3
+given: {ported: [ports]}

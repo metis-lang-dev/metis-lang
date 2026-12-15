@@ -154,13 +154,38 @@ let prune ~given (cat : Catalog.t) init =
     end
   end
 
+(* What a port's rows give (metisc --rows: T rows the types, H a relation, h its rows). Every cell, but one thing: a row
+   of is_a over a member yet to come (`h *t C`: what class of hers the type t is) gives C only when the port does
+   something with t, a row of another relation naming *t or a subtype's member: a port over a whole tree of device
+   kinds (an included library of types, every leaf with its is_a) reaches only the classes of the kinds it acts on or
+   reads. The class of a used type is its own is_a, else its nearest parent's. *)
 let given_of_rows files =
   let seen = Hashtbl.create 64 and out = ref [] in
+  let add c = if c <> "" && not (Hashtbl.mem seen c) then (Hashtbl.replace seen c (); out := c :: !out) in
   List.iter (fun f ->
+      let parent = Hashtbl.create 64 and isa = Hashtbl.create 64 and used = Hashtbl.create 16 in
+      let section = ref "" in
       let ic = open_in f in
       (try while true do
-           List.iter (fun c -> if c <> "" && not (Hashtbl.mem seen c) then (Hashtbl.replace seen c (); out := c :: !out))
-             (String.split_on_char ' ' (input_line ic))
+           let cells = List.filter (( <> ) "") (String.split_on_char ' ' (input_line ic)) in
+           (match cells with
+            | "T" :: t :: p :: _ -> Hashtbl.replace parent t p
+            | [ "H"; r ] -> section := r
+            | _ -> ());
+           match cells with
+           | [ "h"; m; c ] when !section = "is_a" && String.length m > 1 && m.[0] = '*' ->
+             Hashtbl.replace isa (String.sub m 1 (String.length m - 1)) c
+           | "h" :: rest ->
+             List.iter (fun c ->
+                 if String.length c > 1 && c.[0] = '*' then Hashtbl.replace used (String.sub c 1 (String.length c - 1)) ();
+                 add c) rest
+           | _ -> List.iter add cells
          done with End_of_file -> ());
-      close_in ic) files;
+      close_in ic;
+      let rec class_of t n =
+        if n > 64 then None
+        else match Hashtbl.find_opt isa t with
+          | Some c -> Some c
+          | None -> (match Hashtbl.find_opt parent t with Some p -> class_of p (n + 1) | None -> None) in
+      Hashtbl.iter (fun t () -> match class_of t 0 with Some c -> add c | None -> ()) used) files;
   List.sort compare !out

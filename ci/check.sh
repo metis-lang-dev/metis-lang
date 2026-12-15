@@ -903,7 +903,17 @@ echo "== 33. the prune (spec 21 §11): a member nothing gives costs nothing; giv
   cmp "$WORK/chain_without.out" "$WORK/chain_none.out" || { echo "prune: chain: not the program written without mowing"; exit 1; }
   grep -q '^warning prune-kept: prune_chain: kept, for a row a kept event needs: chores (above(cleaning, procedure))$' "$WORK/chain_none.err" \
     || { echo "prune: chain: chores not kept by name"; cat "$WORK/chain_none.err"; exit 1; }
+  # tree/: a composition whose member's port is over a tree of device kinds (every leaf with its is_a) and acts on two:
+  # given: {ported: [ports]} reaches the classes of the kinds it uses (heating through k_my_heater's parent), and
+  # humidifying, whose kind it never uses, is pruned. CONVERSE: a row acting on k_humid, and nothing is pruned.
+  rm -rf "$WORK/tree_img" "$WORK/tree_conv" "$WORK/tree_conv_img"
+  METIS_HOME="$ROOT" "$ROOT/src/metisc" --link tree/composition.yaml -o "$WORK/tree_img" > /dev/null 2>&1 || { echo "prune: tree: no image"; exit 1; }
+  grep -q '"pruned": \["humidifying"\]' "$WORK"/tree_img/*/members/g/sidecar.json \
+    || { echo "prune: tree: not humidifying alone pruned"; grep pruned "$WORK"/tree_img/*/members/g/sidecar.json; exit 1; }
+  cp -r tree "$WORK/tree_conv" && sed -i 's/^h warm begin \*k_my_heater$/&\nh dry begin *k_humid/' "$WORK/tree_conv/g/port.rows"
+  METIS_HOME="$ROOT" "$ROOT/src/metisc" --link "$WORK/tree_conv/composition.yaml" -o "$WORK/tree_conv_img" > /dev/null 2>&1 || { echo "prune: tree converse: no image"; exit 1; }
+  grep -q '"pruned"' "$WORK"/tree_conv_img/*/members/g/sidecar.json && { echo "prune: tree: CONVERSE: a used kind's class was pruned"; exit 1; }
   true ) || exit 1
-echo "PRUNE a member not given: the program written without it; given: the program's own; CONTROL: something dropped; a member a kept row needs is kept, by name, the rest dropped"
+echo "PRUNE a member not given: the program written without it; given: the program's own; CONTROL: something dropped; a member a kept row needs is kept, by name, the rest dropped; a port over a tree reaches only the classes of the kinds it uses"
 
 echo "ALL GATES GREEN"

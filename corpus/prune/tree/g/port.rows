@@ -1,0 +1,15 @@
+# a port over a tree of device kinds (a library of types, every leaf with its is_a), acting on two of them
+W 1
+T individual class base
+T kind individual base
+T k_light kind open
+T k_heat kind open
+T k_my_heater k_heat open
+T k_humid kind open
+H does
+h on begin *k_light
+h warm begin *k_my_heater
+H is_a
+h *k_heat heating
+h *k_humid humidifying
+h *k_light lighting

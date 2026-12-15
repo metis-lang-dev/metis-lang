@@ -230,7 +230,12 @@ its share of events (one class of function with no row of its own: 946 events of
 - **What is given.** `--given TYPE=a,b` (a case, `--wire`, `--rules`, `--rows`), or in a composition
   `given: {TYPE: [ports, PATH…]}`: of TYPE's members, only these come from outside. `ports` is each member's
   `port.rows`; a PATH is a rows file, or a directory whose `port.rows` files count; a member any of their cells names
-  is given. A type not listed is given whole, so a program or composition that says nothing compiles as it did.
+  is given, with one exception. A row of `is_a` over a member yet to come (`*t C`: the class of a device kind t) gives
+  C only when the same rows do something with t: a row of another relation names `*t`, or a member of one of t's
+  subtypes. The class of a used kind is its own `is_a`, else its nearest parent's. So a port that includes a whole
+  tree of device kinds (every leaf with its `is_a`) reaches only the classes of the kinds it acts on or reads, and
+  the tree's other classes are not given (corpus/prune/tree). A type not listed is given whole, so a program or
+  composition that says nothing compiles as it did.
 - **What can fire.** Every predicate stays an input: the host may tell any atom. An atom over a member that is not
   given holds only if the start has it or an event that can fire makes it. An event that needs one that never holds
   can never fire.
