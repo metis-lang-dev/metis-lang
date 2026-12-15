@@ -866,7 +866,9 @@ echo "== 32. a pred's marks (spec 00 §pred, spec 21): carried, never read by th
   sed -E 's/ @[A-Za-z][A-Za-z0-9_-]*(\([^)]*\))?//g' marks.llp > "$WORK/unmarked.llp"
   grep -q '@' "$WORK/unmarked.llp" && { echo "marks: the strip left a mark"; exit 1; }
   for k in --wire --rules; do
-    cmp <("$ROOT/src/metisc" $k marks.llp | grep -v '^#') <("$ROOT/src/metisc" $k "$WORK/unmarked.llp" | grep -v '^#') \
+    "$ROOT/src/metisc" $k marks.llp | grep -v '^#' > "$WORK/marked$k.out"
+    "$ROOT/src/metisc" $k "$WORK/unmarked.llp" | grep -v '^#' > "$WORK/unmarked$k.out"
+    [ -s "$WORK/marked$k.out" ] && cmp "$WORK/marked$k.out" "$WORK/unmarked$k.out" \
       || { echo "marks: $k differs with marks"; exit 1; }
   done
   sed 's/: w @kept @held\./: w @kept @w 2./' marks.llp > "$WORK/marks_w.llp"
