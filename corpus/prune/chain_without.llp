@@ -1,0 +1,22 @@
+% the prune (spec 21 §11): chain.llp written without mowing; its wire is chain.llp's with `--given ported=`
+catalog prune_chain 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type deed {begin end}.
+type class {procedure cleaning}.
+type ported < class {chores}.
+bwd sub_class(class, class).
+bwd above(class, class).
+sub_class(chores, procedure). sub_class(cleaning, chores).
+above(X, X) :- sub_class(X, Y).
+above(X, X) :- sub_class(Y, X).
+above(X, Z) :- sub_class(X, Y), above(Y, Z).
+pred noted(deed, class) : w.
+pred going(class) : w.
+stage act {
+  %% {K} begun, a procedure: it goes
+  see [dyn] : noted(begin, K) * above(K, procedure) -o going(K).
+}
+#init noted(begin, cleaning) 1
+#steps 2

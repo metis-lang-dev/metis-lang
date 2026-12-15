@@ -896,7 +896,14 @@ echo "== 33. the prune (spec 21 §11): a member nothing gives costs nothing; giv
   grep -q 'humidifying' "$WORK/prune_none.out" && { echo "prune: humidifying is still in the wire"; exit 1; }
   "$ROOT/src/metisc" --rows prune.llp --given ported= > "$WORK/prune_rows.out" 2>&1
   grep -q 'humidifying' "$WORK/prune_rows.out" && { echo "prune: a row of humidifying is still in --rows"; exit 1; }
+  # chain.llp: chores is needed for a kept event's row (cleaning under procedure through it), mowing is not: chores is
+  # kept and named, mowing dropped; the wire is chain_without.llp's (the program written without mowing)
+  "$ROOT/src/metisc" --wire chain.llp --given ported= > "$WORK/chain_none.out" 2> "$WORK/chain_none.err"
+  "$ROOT/src/metisc" --wire chain_without.llp > "$WORK/chain_without.out"
+  cmp "$WORK/chain_without.out" "$WORK/chain_none.out" || { echo "prune: chain: not the program written without mowing"; exit 1; }
+  grep -q '^warning prune-kept: prune_chain: kept, for a row a kept event needs: chores (above(cleaning, procedure))$' "$WORK/chain_none.err" \
+    || { echo "prune: chain: chores not kept by name"; cat "$WORK/chain_none.err"; exit 1; }
   true ) || exit 1
-echo "PRUNE a member not given: the program written without it; given: the program's own; CONTROL: something dropped"
+echo "PRUNE a member not given: the program written without it; given: the program's own; CONTROL: something dropped; a member a kept row needs is kept, by name, the rest dropped"
 
 echo "ALL GATES GREEN"

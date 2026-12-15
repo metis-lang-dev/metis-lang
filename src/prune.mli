@@ -7,9 +7,10 @@ type given = (string * string list) list
 (* the given members of the composition being linked: set by the link, read where each member is compiled *)
 val current : given ref
 
-(* (the catalog without the dropped members and the rows that name them, the dropped members). The events of the
-   returned catalog are exactly the events of the given one that can fire; a catalog where that cannot be so (a row of
-   a dropped member supports a row of a kept one) is returned unchanged, with a warning *)
+(* (the catalog without the dropped members and the rows that name them, the dropped members). Every event of the
+   given catalog that can fire is an event of the returned one. A member whose row an event that can fire needs is
+   kept, with a warning naming it and the row; where all are dropped, the returned catalog's events are exactly those
+   that can fire *)
 val prune : given:given -> Catalog.t -> (string * int) list -> Catalog.t * string list
 
 (* every cell of the rows files (metisc --rows, spec 21 §4): what they give, of any type *)

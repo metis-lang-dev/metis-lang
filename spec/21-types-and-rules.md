@@ -237,9 +237,17 @@ its share of events (one class of function with no row of its own: 946 events of
 - **What is dropped.** A member not given that no event that can fire names (in an atom, or in its substitution), and
   no rule or link names in its text, is dropped from its type, with every Horn row that names it, and the program is
   grounded again. Its events are then exactly those that could fire, and its wire, key, sidecar and rows are those of
-  the program written without the member. Where they would not be (a row of a dropped member was all that held a row
-  of a kept one), nothing is dropped and the compiler says so (`warning prune-kept`).
+  the program written without the member.
+- **A member kept for its row.** Where an event that can fire is lost when grounded again, a row it needs held only
+  through a member dropped (a parent in the tree, a chain, an order). That member is kept: one member for each such
+  row, the first that brings it back. The compiler names it and the row (`warning prune-kept: … kept, for a row a kept
+  event needs: chores (above(cleaning, procedure))`), and the rest are dropped again, to a fixpoint. A member kept so
+  still never fires: its rows only are needed. Where no one member brings a row back, nothing is dropped.
 - **What the host is told.** A member's sidecar lists what was dropped: `"pruned": [...]`. A host judges a thing only
   to a member that is left; a member dropped is unreached, never judged as the type above it.
 - **Gate 33** (corpus/prune): not given, the wire of the program written without the member; given, the program's
-  own; CONTROL, something was dropped.
+  own; CONTROL, something was dropped; `chain.llp`, the member a kept row needs is kept by name and the other dropped.
+  On her real director: nina-narratives `ontology/tools/prune_check.sh`.
+- **What `given:` says is the host's word.** A member not given is one the host never tells. A composition that gives
+  only what ports name, over her whole `class`, drops her hazards and arrivals too (44 classes of her live
+  director), though her host tells those: give only the type whose members a port alone brings (`ported`).

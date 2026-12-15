@@ -89,17 +89,68 @@ let prune ~given (cat : Catalog.t) init =
     let dead = Hashtbl.create 64 in
     Hashtbl.iter (fun c () -> if not (Hashtbl.mem kept c) then Hashtbl.replace dead c ()) cands;
     if Hashtbl.length dead = 0 then (cat, []) else begin
-      let cat' = drop dead cat in
       let want = List.filteri (fun i _ -> live.(i)) (Array.to_list (Array.map (fun (e : Ground.event) -> e.Ground.ev_name) evs)) in
-      let gone = List.filter (fun c -> Hashtbl.mem dead c)
-          (List.concat_map snd (List.filter (fun (t, _) -> List.mem_assoc t given) cat.Catalog.k_types)) in
-      let gone = List.sort_uniq compare gone in
-      if names (Ground.ground cat' init) = want then (cat', gone)
-      else begin
-        prerr_endline (Printf.sprintf "warning prune-kept: %s: a row of a member not given (%s) supports a row of one that is: nothing dropped"
-                         cat.Catalog.k_name (String.concat " " gone));
-        (cat, [])
-      end
+      let in_given = List.concat_map snd (List.filter (fun (t, _) -> List.mem_assoc t given) cat.Catalog.k_types) in
+      (* the guards of each rule and link, by name, to find the row a lost event needed *)
+      let guards = Hashtbl.create 256 in
+      List.iter (fun (e : Catalog.entry) -> match e.Catalog.e_payload with
+          | Catalog.PSchema s -> Hashtbl.replace guards s.Catalog.cs_name s.Catalog.cs_guards
+          | Catalog.PLink l -> Hashtbl.replace guards l.Catalog.ls_name l.Catalog.ls_guards
+          | Catalog.PHorn _ -> ()) cat.Catalog.k_entries;
+      let world = Catalog.static_world cat in
+      let horn_without d = Horn.make (List.filter_map (fun (h : Catalog.horn_clause) ->
+          if List.exists (fun (_, args) -> List.exists (Hashtbl.mem d) args) (h.Catalog.h_head :: h.Catalog.h_body) then None
+          else Some { Horn.head = h.Catalog.h_head; body = h.Catalog.h_body; vars = h.Catalog.h_vars }) world) in
+      let rows_of name =
+        let subst = Ports.tag_subst name in
+        List.map (fun (p, args) -> (p, List.map (fun a -> match List.assoc_opt a subst with
+            | Some v -> v | None -> if is_var a then "?" ^ a else a) args))
+          (try Hashtbl.find guards (Ports.base_name name) with Not_found -> []) in
+      let row_s (p, args) = p ^ "(" ^ String.concat ", " args ^ ")" in
+      (* per member, to a fixpoint: drop what is dead; where a kept event is lost, the row it needed held only through
+         a member dropped: that member is kept, and the rest are dropped again. A member kept this way never fires
+         either: only its rows are needed *)
+      let rec settle d =
+        if Hashtbl.length d = 0 then (cat, []) else begin
+          let cat' = drop d cat in
+          let got = Hashtbl.create 4096 in
+          List.iter (fun n -> Hashtbl.replace got n ()) (names (Ground.ground cat' init));
+          let lost = List.filter (fun n -> not (Hashtbl.mem got n)) want in
+          if lost = [] then
+            (cat', List.sort_uniq compare (List.filter (Hashtbl.mem d) in_given))
+          else begin
+            let db = horn_without d in
+            let missing = List.sort_uniq compare
+                (List.concat_map (fun n -> List.filter (fun r -> not (Horn.derivable db r)) (rows_of n)) lost) in
+            (* one member a row, the first that brings it back, and none for a row one already chosen brings *)
+            let needs = Hashtbl.create 16 in
+            let without_chosen () =
+              let d' = Hashtbl.copy d in
+              Hashtbl.iter (fun m _ -> Hashtbl.remove d' m) needs; d' in
+            let order = List.sort compare (Hashtbl.fold (fun m () acc -> m :: acc) d []) in
+            List.iter (fun r ->
+                let base = without_chosen () in
+                if not (Horn.derivable (horn_without base) r) then
+                  match List.find_opt (fun m -> Hashtbl.mem base m &&
+                                                (let d' = Hashtbl.copy base in Hashtbl.remove d' m;
+                                                 Horn.derivable (horn_without d') r)) order with
+                  | Some m -> Hashtbl.replace needs m r
+                  | None -> ()) missing;
+            if Hashtbl.length needs = 0 then begin
+              prerr_endline (Printf.sprintf "warning prune-kept: %s: %d kept event(s) need rows of members not given jointly (%s): nothing dropped"
+                               cat.Catalog.k_name (List.length lost) (String.concat " " (List.map row_s missing)));
+              (cat, [])
+            end else begin
+              let kept = List.sort compare (Hashtbl.fold (fun m r acc -> (m, r) :: acc) needs []) in
+              prerr_endline (Printf.sprintf "warning prune-kept: %s: kept, for a row a kept event needs: %s"
+                               cat.Catalog.k_name (String.concat "; " (List.map (fun (m, r) -> m ^ " (" ^ row_s r ^ ")") kept)));
+              let d' = Hashtbl.copy d in
+              List.iter (fun (m, _) -> Hashtbl.remove d' m) kept;
+              settle d'
+            end
+          end
+        end in
+      settle dead
     end
   end
 
