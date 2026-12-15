@@ -74,7 +74,7 @@ class Evaluator {
         int64_t mt = static_cast<int64_t>(st.st_mtim.tv_sec) *
                          1000000000 +
                      st.st_mtim.tv_nsec;
-        if (lp_ && mt == mtime_) return false;   // unchanged
+        if (lp_ && mt == mtime_ && st.st_size == size_) return false;   // unchanged
         std::ifstream in(path_);
         if (!in) {
             error_ = "cannot open " + path_;
@@ -92,6 +92,7 @@ class Evaluator {
         }
         lp_ = fresh;                 // RCU swap
         mtime_ = mt;
+        size_ = st.st_size;   // two writes may share one tick of the clock
         error_.clear();
         return true;
     }
@@ -177,6 +178,7 @@ class Evaluator {
     DomainSeam seam_;
     std::shared_ptr<LoadedProgram> lp_;
     int64_t mtime_ = -1;
+    off_t size_ = -1;
     std::string error_;
 };
 
@@ -218,7 +220,7 @@ class IrEvaluator {
         int64_t mt = static_cast<int64_t>(st.st_mtim.tv_sec) *
                          1000000000 +
                      st.st_mtim.tv_nsec;
-        if (eval_ && mt == mtime_) return false;
+        if (eval_ && mt == mtime_ && st.st_size == size_) return false;
         std::ifstream in(path_);
         if (!in) {
             error_ = "cannot open " + path_;
@@ -245,6 +247,7 @@ class IrEvaluator {
         art_ = fresh;                // RCU swap, artifact THEN eval
         eval_ = ev;
         mtime_ = mt;
+        size_ = st.st_size;   // two writes may share one tick of the clock
         error_.clear();
         return true;
     }
@@ -319,6 +322,7 @@ class IrEvaluator {
     std::shared_ptr<IrArtifact> art_;
     std::shared_ptr<IrEval> eval_;
     int64_t mtime_ = -1;
+    off_t size_ = -1;
     std::string error_;
 };
 
