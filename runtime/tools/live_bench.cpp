@@ -6,6 +6,8 @@
 //   a case     its `assert A [n]`, `retract A [n]` and `run N` lines, from the program's start; each `run` is one
 //              question to the program, timed from the first step to quiescence
 //   --stages   a ground wire has no stage names: take them from the same program's rule wire
+//   --member TYPE=a,b  a rule wire's members of an open type, there from the start (a ground wire is made over them:
+//              metisc --wire --members TYPE=a,b)
 //   --together N cases at once, one situation: their rows first, then one question; how the cost grows with the state
 //   passes     the first is cold (no event met yet), the others warm
 //
@@ -14,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <sstream>
 
 #include "canon_of.hpp"
 
@@ -52,11 +55,17 @@ int main(int argc, char** argv) {
     int passes = 20;
     size_t together = 1;
     const char* stages = nullptr;
+    std::vector<std::pair<std::string, std::string>> members;
     std::vector<std::vector<std::string>> cases;
     for (int i = 2; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--passes")) passes = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--together")) together = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--stages")) stages = argv[++i];
+        else if (!std::strcmp(argv[i], "--member")) {
+            const std::string m = argv[++i];
+            std::istringstream names(m.substr(m.find('=') + 1));
+            for (std::string n; std::getline(names, n, ',');) members.emplace_back(m.substr(0, m.find('=')), n);
+        }
         else {
             std::ifstream in(argv[i]);
             cases.emplace_back();
@@ -84,7 +93,10 @@ int main(int argc, char** argv) {
         if (stages) lp.program.stage_names = load(stages).program.stage_names;
         canon = canon_of(lp);
     }
+    const bool rules = lp.rules != nullptr;
     Live live(std::move(lp), canon);
+    if (rules)
+        for (const auto& [t, m] : members) live.arrive(t, m);
     std::printf("load    %.1f ms, %ld KB\n", us(t0) / 1000, rss_kb() - m0);
 
     auto pass = [&] {
@@ -106,7 +118,10 @@ int main(int argc, char** argv) {
                 t = Clock::now();
                 for (int k = 0; k < 4000 && live.step() == StepResult::Fired; ++k) ++p.steps;
                 p.runs.push_back(us(t));
-                for (char ch : live.snapshot()) p.states = (p.states ^ static_cast<unsigned char>(ch)) * 1099511628211ull;
+                std::istringstream snap(live.snapshot());   // the state, not who is there: a ground wire has no members
+                for (std::string l; std::getline(snap, l);)
+                    if (l.rfind("member ", 0))
+                        for (char ch : l + "\n") p.states = (p.states ^ static_cast<unsigned char>(ch)) * 1099511628211ull;
             }
         }
         return p;

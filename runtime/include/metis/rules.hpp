@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -467,6 +468,32 @@ class Matcher {
         std::vector<Atom> atoms;
         uint64_t at = 0;
     };
+    // a predicate's atoms by the constant at each argument, once it holds many: a join looks only at those that agree
+    // with what is bound (a few are quicker to scan than to index). Beside Held, which every step reads for every rule.
+    using ByArg = std::vector<std::unordered_map<Const, std::vector<Atom>>>;
+    static constexpr size_t kIndexFrom = 32;
+    void held_add(uint32_t pred, Held& h, Atom a, const std::vector<Const>& args) {
+        h.atoms.push_back(a);
+        if (pred >= index_.size()) index_.resize(pred + 1);
+        std::unique_ptr<ByArg>& ix = index_[pred];
+        if (ix) {
+            for (size_t i = 0; i < args.size(); ++i) (*ix)[i][args[i]].push_back(a);
+        } else if (h.atoms.size() >= kIndexFrom) {
+            ix = std::make_unique<ByArg>(args.size());
+            for (Atom b : h.atoms)
+                for (size_t i = 0; i < parsed_[b].args.size(); ++i) (*ix)[i][parsed_[b].args[i]].push_back(b);
+        }
+    }
+    void held_drop(uint32_t pred, Held& h, Atom a, const std::vector<Const>& args) {
+        h.atoms.erase(std::find(h.atoms.begin(), h.atoms.end(), a));
+        if (pred >= index_.size() || !index_[pred]) return;
+        ByArg& ix = *index_[pred];
+        for (size_t i = 0; i < args.size(); ++i) {
+            auto it = ix[i].find(args[i]);
+            it->second.erase(std::find(it->second.begin(), it->second.end(), a));
+            if (it->second.empty()) ix[i].erase(it);
+        }
+    }
     Held& held(uint32_t pred) {
         if (pred >= held_.size()) held_.resize(pred + 1);
         return held_[pred];
@@ -478,8 +505,9 @@ class Matcher {
         next_.clear();
         size_t k = 0;
         auto gone = [&](Atom a) {
-            Held& h = held(parsed(a).pred);
-            h.atoms.erase(std::find(h.atoms.begin(), h.atoms.end(), a));
+            const auto& pa = parsed(a);
+            held_drop(pa.pred, held(pa.pred), a, pa.args);
+            Held& h = held(pa.pred);
             h.at = clock_ = now;
         };
         for (const auto& [a, n] : counts) {
@@ -487,8 +515,9 @@ class Matcher {
             while (k < present_.size() && present_[k] < a) gone(present_[k++]);
             if (k < present_.size() && present_[k] == a) ++k;
             else {
-                Held& h = held(parsed(a).pred);
-                h.atoms.push_back(a);
+                const auto& pa = parsed(a);
+                Held& h = held(pa.pred);
+                held_add(pa.pred, h, a, pa.args);
                 h.at = clock_ = now;
             }
             next_.push_back(a);
@@ -562,10 +591,34 @@ class Matcher {
         if (at == todo_.size()) return all_guards(rule, out);
         const Rule& r = rs_.rules[rule];
         const size_t mark = trail_.size();
-        for (Atom a : held_[todo_[at]->pred].atoms) {
+        const uint32_t pred = todo_[at]->pred;
+        if (pred < index_.size() && index_[pred]) return join_indexed(rule, at, out, agreeing(pred, todo_[at]->args));
+        for (Atom a : held_[pred].atoms) {
             if (unify(r, todo_[at]->args, parsed_[a].args)) join_atoms(rule, at + 1, out);
             undo(mark);
         }
+    }
+    __attribute__((noinline)) void join_indexed(int rule, size_t at, std::vector<int>& out, const std::vector<Atom>& those) {
+        const Rule& r = rs_.rules[rule];
+        const size_t mark = trail_.size();
+        for (Atom a : those) {
+            if (unify(r, todo_[at]->args, parsed_[a].args)) join_atoms(rule, at + 1, out);
+            undo(mark);
+        }
+    }
+    // of an indexed predicate's atoms, the fewest that agree with a constant or a bound variable of the pattern
+    const std::vector<Atom>& agreeing(uint32_t pred, const std::vector<Term>& args) const {
+        static const std::vector<Atom> none;
+        const std::vector<Atom>* those = &held_[pred].atoms;
+        const ByArg& ix = *index_[pred];
+        for (size_t i = 0; i < args.size(); ++i) {
+            const Const c = value(args[i]);
+            if (c == kFree) continue;
+            auto it = ix[i].find(c);
+            if (it == ix[i].end()) return none;
+            if (it->second.size() < those->size()) those = &it->second;
+        }
+        return *those;
     }
 
     // a row's cells against a guard's: a cell `*t` is every run-time member
@@ -767,7 +820,8 @@ class Matcher {
     uint64_t clock_ = 1;                                     // moves when the state or the members do
     uint64_t members_at_ = 0;                                // the members' last change
     std::vector<Atom> present_, next_;                       // the state held, sorted
-    std::vector<Held> held_;                                 // ... by predicate
+    std::vector<Held> held_;
+    std::vector<std::unique_ptr<ByArg>> index_;              // ... and by argument, where many                                 // ... by predicate
     std::vector<Found> found_;                               // by rule
     std::vector<Const> bind_, key_;                          // the join's bindings, a guard's key
     std::vector<uint32_t> trail_;                            // the variables bound, in order
