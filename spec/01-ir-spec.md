@@ -104,6 +104,13 @@ Per micro-step t (stage s active):
    none: the other links with pre = s; if none → DONE (emission
    stops, counts frozen). Competing links must agree on post
    (else reject: branch-dependent stage schedule).
+   The tier is chosen here once, from deps, not per branch: as the
+   clauses hide the links, a marked link that MAY fire hides the
+   unmarked ones on every branch, and a branch where it cannot fire
+   stalls (step 5: maybe-stall; reachable, it is rejected). A program
+   whose marked link fires on some branches only (R2's fresh path:
+   only while an idea is pending) is refused here; the samplers, the
+   runtime and `--evaluate` choose per state and take it.
 2. Per candidate with a hook: base = scope atoms with env = Const 1
    (serialize sorted); varats = (atom, v) for scope atoms with env =
    Var v, scope order.
