@@ -7,6 +7,7 @@ type token =
   | Ne
   | AtW
   | AtFirst
+  | AtMark of string
   | Range
   | Num of string
   | Ident of string
@@ -81,10 +82,15 @@ let tokens_pos text =
     else if c = '<' && peek 1 = Some '>' then begin
       emit Ne; i := !i + 2 end
     else if c = '@' then begin
-      let after = String.length text - !i - 6 in
-      if after >= 0 && String.sub text !i 6 = "@first"
-         && (after = 0 || not (is_ident_char text.[!i + 6])) then begin emit AtFirst; i := !i + 6 end
-      else if peek 1 = Some 'w' then begin emit AtW; i := !i + 2 end
+      (* @w (a weight), @first (a link's order), or @NAME: a pred's mark, which the language carries and does not read *)
+      let j = ref (!i + 1) in
+      while !j < String.length text && is_ident_char text.[!j] do incr j done;
+      let name = String.sub text (!i + 1) (!j - !i - 1) in
+      let digits s = s <> "" && String.for_all (fun c -> is_digit c || c = '.') s in
+      if name = "first" then begin emit AtFirst; i := !j end
+      else if name = "w" || (String.length name > 1 && name.[0] = 'w' && digits (String.sub name 1 (String.length name - 1)))
+      then begin emit AtW; i := !i + 2 end
+      else if name <> "" && is_letter name.[0] then begin emit (AtMark name); i := !j end
       else lex_fail text !i "bad character '@'"
     end
     else if c = '.' then begin

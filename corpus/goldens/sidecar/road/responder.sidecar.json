@@ -567,147 +567,267 @@
    "atoms": [
     {
      "name": "tick__status",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "tick__status"
+     ]
     },
     {
      "name": "tick__active",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__done",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__stuck",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__want",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__released",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__committed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__yield",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__release",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__grant",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__gen",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__goal",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__revoke",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__stop",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "tick__cancel",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "type",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "constel"
+     ]
     },
     {
      "name": "safe_long",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "safe_lat",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "dangerous",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "safe_before",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "before"
+     ]
     },
     {
      "name": "resp",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "resp"
+     ]
     },
     {
      "name": "safe_lat_left",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "safe_lat_right",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "resp_side",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "side",
+      "resp"
+     ]
     },
     {
      "name": "xing_case",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "xcase"
+     ]
     },
     {
      "name": "xing_before",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "xcase"
+     ]
     },
     {
      "name": "resp_lon",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resp"
+     ]
     },
     {
      "name": "resp_lat",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resp"
+     ]
     },
     {
      "name": "resp_lat_left",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resp"
+     ]
     },
     {
      "name": "resp_lat_right",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resp"
+     ]
     },
     {
      "name": "changing",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "side"
+     ]
     },
     {
      "name": "signalled",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "side"
+     ]
     },
     {
      "name": "settled_to",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "side"
+     ]
     },
     {
      "name": "now",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "idle",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "busy",
-     "doc": ""
+     "doc": "",
+     "args": []
     }
    ],
    "missing": {

@@ -47,7 +47,7 @@ type decl =
   | DType of string * string list * kind
   | DTypes of string list      (* `types (a b).`: abstract type names (spec 12) *)
   | DNamespace of string * string list * string list option
-  | DPred of string * string list * string
+  | DPred of string * string list * string * (string * string list) list   (* name, types, namespace, marks *)
   | DBwd of string * string list
   | DPort of { pkind : port_kind; pname : string;
                pargs : string list;
@@ -149,6 +149,11 @@ let hiding_str = function
   | [] -> ""
   | names -> Printf.sprintf " hiding (%s)" (String.concat " " names)
 
+(* a pred's marks as written: " @kept @ends(pursuing)" ("" none) *)
+let marks_text marks =
+  String.concat "" (List.map (fun (m, args) ->
+      if args = [] then " @" ^ m else Printf.sprintf " @%s(%s)" m (String.concat "," args)) marks)
+
 let decl_line = function
   | DInclude (p, h) -> Printf.sprintf "include \"%s\"%s." p (hiding_str h)
   | DType (n, cs, k) ->
@@ -163,10 +168,10 @@ let decl_line = function
       | Some cs -> Printf.sprintf " consume (%s)" (String.concat " " cs) in
     Printf.sprintf "namespace %s produce (%s)%s." n
       (String.concat " " prod) c'
-  | DPred (n, args, sp) ->
+  | DPred (n, args, sp, marks) ->
     let a = if args = [] then ""
       else Printf.sprintf "(%s)" (String.concat "," args) in
-    Printf.sprintf "pred %s%s : %s." n a sp
+    Printf.sprintf "pred %s%s : %s%s." n a sp (marks_text marks)
   | DBwd (n, args) ->
     let a = if args = [] then ""
       else Printf.sprintf "(%s)" (String.concat "," args) in

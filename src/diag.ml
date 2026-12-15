@@ -40,6 +40,7 @@ let registry = [
   ("rule-duplicate", ("error", "compile"));
   ("extends-no-base", ("error", "compile"));
   ("decl-duplicate", ("error", "compile"));
+  ("mark-name-unknown", ("error", "compile"));
   ("family-member-unknown", ("error", "compile"));
   ("family-produced", ("error", "compile"));
   ("family-unread", ("warning", "compile"));
@@ -175,6 +176,8 @@ let hint code data =
     String.concat "" [ "rename "; g "rule"; " to begin with a command of the manifest's `commands`, or give it a head" ]
   | "decl-duplicate" ->
     String.concat "" [ "a name is declared once per kind: remove this "; g "kind"; " declaration of "; g "name"; ", or rename it (first at "; g "first"; ")" ]
+  | "mark-name-unknown" ->
+    String.concat "" [ "declare "; g "name"; ", or fix the mark @"; g "mark"; " of "; g "pred"; " that names it" ]
   | "type-unknown" ->
     String.concat "" [ "declare "; g "type"; ", or fix the signature of "; g "pred"; " that names it" ]
   | "type-abstract" ->

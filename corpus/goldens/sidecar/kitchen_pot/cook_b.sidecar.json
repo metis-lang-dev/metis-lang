@@ -590,107 +590,178 @@
    "atoms": [
     {
      "name": "tick__status",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "tick__status"
+     ]
     },
     {
      "name": "tick__active",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__done",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__stuck",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__want",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__released",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__committed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__yield",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__release",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__grant",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__gen",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__goal",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__revoke",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__stop",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "tick__cancel",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "hand_free",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "held_onion",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "held_dish",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "held_soup",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "pot_space",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "pot_onion",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "cooking",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "order",
-     "doc": "The order this cook is working to: the dish it serves."
+     "doc": "The order this cook is working to: the dish it serves.",
+     "args": []
     },
     {
      "name": "calm",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "asked",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "mine",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     }
    ],
    "missing": {

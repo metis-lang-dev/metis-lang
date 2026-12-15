@@ -231,7 +231,7 @@ let check_or_link ~interface_only ~wire o comp_path =
   let proto_path = match List.assoc_opt "protocol" comp with
     | Some v -> Some (snd (Compile.include_place (str v) comp_dir)) | None -> None in
   let proto_preds = match proto_path with
-    | Some f -> List.filter_map (function Ast.DPred (n, _, _) | Ast.DBwd (n, _) -> Some n | _ -> None)
+    | Some f -> List.filter_map (function Ast.DPred (n, _, _, _) | Ast.DBwd (n, _) -> Some n | _ -> None)
                   (Parser.parse_file f).Ast.cdecls
     | None -> [] in
   let proto = uniq (proto_preds @ List.filter (fun p -> String.length p > 6 && String.sub p 0 6 = "tick__")

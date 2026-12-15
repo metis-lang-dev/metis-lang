@@ -165,6 +165,14 @@ A program with closed types can be ground once at the build, and everything that
 before. One with open types is certified **over stated members**: the claim names them. That it holds for any number is a
 separate claim. No tool here proves it.
 
+**What the host reads of a pred.** A member's sidecar lists each pred of its script under `atoms` as
+`{"name", "doc", "args"}`, and `"marks": [{"name", "args"}]` when it has marks (spec 00 `mark`). `args` are its declared
+argument types in order: a host reads an atom by them (`pursuing(aim, quality, level)`: the quality is its second
+argument because the declaration says so), never by a regular expression of its own. The marks are the host's words
+written into the rules: which preds it keeps, which end another, which it says as advice. The language checks only that
+the names a mark gives are declared. Both live in the sidecar, so the image's hash covers them; neither is in the wire,
+so no key of a program moves with them, and the sampler never reads them.
+
 ## 7. One concern, many agents
 
 A concern that crosses agents (consent, ownership, outcome) is written once over an open type with an interface. An agent

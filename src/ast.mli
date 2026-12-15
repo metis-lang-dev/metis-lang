@@ -50,7 +50,7 @@ type decl =
   | DType of string * string list * kind
   | DTypes of string list      (* `types (a b).`: abstract type names (spec 12) *)
   | DNamespace of string * string list * string list option
-  | DPred of string * string list * string
+  | DPred of string * string list * string * (string * string list) list   (* name, types, namespace, marks *)
   | DBwd of string * string list
   | DPort of { pkind : port_kind; pname : string;
                pargs : string list;
@@ -86,6 +86,7 @@ val rule_line : rule -> string
 val decl_line : decl -> string
 (* one top-level decl, canonical, no doc (not for stages) *)
 val doc_lines : string -> string
+val marks_text : (string * string list) list -> string
 val pretty : catalog -> string
 
 (* ` hiding (a b)`, or nothing for an empty set: the one form of the prints *)

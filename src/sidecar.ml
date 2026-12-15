@@ -129,7 +129,8 @@ let side_atoms = function
 let script_of ~name ~file ~relation ~text ~moves =
   let c = resolved file in
   (* a pred's doc: its %% lines, as metispy's take_docs gives them (Parser.pred_doc: kept beside the AST) *)
-  let preds = List.filter_map (function DPred (n, _, _) -> Some (n, Parser.pred_doc n) | _ -> None) c.cdecls in
+  let preds = List.filter_map (function DPred (n, args, _, marks) -> Some (n, (Parser.pred_doc n, args, marks))
+                                       | _ -> None) c.cdecls in
   let clauses = List.concat_map (function
       | DStage st -> List.filter_map (fun r ->
           if relation <> "served" && not (List.exists (fun m ->
@@ -153,11 +154,16 @@ let script_of ~name ~file ~relation ~text ~moves =
 let script_json (name, relation, text, clauses, preds) extra_missing =
   PO [("name", PS name); ("relation", PS relation); ("text", ps_opt text);
       ("clauses", PL (List.map (fun (_, _, kv) -> PO kv) clauses));
-      ("atoms", PL (List.map (fun (n, d) -> PO [("name", PS n); ("doc", PS d)]) preds));
+      (* a pred: its doc, its declared argument types in order (args), and its marks when it has any (spec 21) *)
+      ("atoms", PL (List.map (fun (n, (d, args, marks)) ->
+           PO ([("name", PS n); ("doc", PS d); ("args", PL (List.map (fun a -> PS a) args))]
+               @ (if marks = [] then [] else
+                    [("marks", PL (List.map (fun (m, xs) ->
+                         PO [("name", PS m); ("args", PL (List.map (fun a -> PS a) xs))]) marks))]))) preds));
       ("missing", PO [("clause_doc", PL (List.map (fun n -> PS n)
                                           (List.filter_map (fun (n, w, _) -> if w = "" then Some n else None) clauses
                                            @ extra_missing)));
-                      ("atom_doc", PL (List.filter_map (fun (n, d) -> if d = "" then Some (PS n) else None) preds))])]
+                      ("atom_doc", PL (List.filter_map (fun (n, (d, _, _)) -> if d = "" then Some (PS n) else None) preds))])]
 
 (* tail-recursive maps: a program's events can number in the millions, and the stdlib's List.map, mapi and
    concat_map (OCaml < 5.1) overflow the 8 MB stack at about a million (metis-lang #3) *)

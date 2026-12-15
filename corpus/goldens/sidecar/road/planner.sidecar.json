@@ -853,191 +853,317 @@
    "atoms": [
     {
      "name": "tick__status",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "tick__status"
+     ]
     },
     {
      "name": "tick__active",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__done",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__stuck",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__want",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__released",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__committed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__yield",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__release",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__grant",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__gen",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__goal",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__revoke",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__stop",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "tick__cancel",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "safe_long",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "safe_lat",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj"
+     ]
     },
     {
      "name": "adjacent",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "side"
+     ]
     },
     {
      "name": "changing",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "side"
+     ]
     },
     {
      "name": "settled",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "side"
+     ]
     },
     {
      "name": "below_limit",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "at_limit",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "lead_slow",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "lead_ok",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "accel_ok",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "accel_no",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "keep_ok",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "keep_no",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "at_dest",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "zone_at",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone",
+      "zclass"
+     ]
     },
     {
      "name": "zprio",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone",
+      "prio"
+     ]
     },
     {
      "name": "can_stop",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "late",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "zfree",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "zbusy",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "zclear",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "conflict",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "share",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "turn",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "wait_turn",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone"
+     ]
     },
     {
      "name": "holder",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "zone",
+      "obj"
+     ]
     },
     {
      "name": "crossing",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "obj",
+      "walk"
+     ]
     },
     {
      "name": "now",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "idle",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "busy",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "trip",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "go",
-     "doc": ""
+     "doc": "",
+     "args": []
     }
    ],
    "missing": {

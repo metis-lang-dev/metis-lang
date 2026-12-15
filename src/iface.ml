@@ -240,7 +240,7 @@ let level_decls manifest (ast : Ast.catalog) =
   let map k = match List.assoc_opt k man with Some (M m) -> m | _ -> [] in
   let levels = map "levels" and beliefs = map "beliefs" in
   let decls = ast.Ast.cdecls in
-  let pred_sig n = List.find_map (function Ast.DPred (m, ts, ns) when m = n -> Some (ts, ns) | _ -> None) decls in
+  let pred_sig n = List.find_map (function Ast.DPred (m, ts, ns, _) when m = n -> Some (ts, ns) | _ -> None) decls in
   let type_of n = List.find_map (function Ast.DType (m, cs, _) when m = n -> Some cs | _ -> None) decls in
   let has_port p = List.exists (function Ast.DPort { pkind = Ast.Weight; pname; _ } -> pname = p | _ -> false) decls in
   let rules = List.concat_map (function Ast.DStage st -> st.Ast.srules | _ -> []) decls in
@@ -314,7 +314,7 @@ let level_decls manifest (ast : Ast.catalog) =
                 out := !out @ [Ast.DPort { pkind = Ast.Weight; pname = port; pargs = vs;
                                            preads = Some [{ Ast.ratom = a; rguards = [] }] }]
               end;
-              if hand = None then out := !out @ [Ast.DPred (name, "level" :: types, ns)]))
+              if hand = None then out := !out @ [Ast.DPred (name, "level" :: types, ns, [])]))
       | _ -> fail name "level-from" "level %s: from is {evaluate: Q} or {belief: PORT}" name)
     levels;
   !out
@@ -432,7 +432,7 @@ let load_member dir name role =
                  incs := !incs @ [(p, place, g, hiding)];
                edges := !edges @ [(f, g)]; visit ~hide:(hiding @ hide) g   (* a hidden rule reads and produces nothing *)
              | exception Compile.Lang_error ms -> inc_err := !inc_err @ ms)
-          | DPred (n, a, _) ->
+          | DPred (n, a, _, _) ->
             if not (List.mem_assoc n !decl_file) then decl_file := !decl_file @ [(n, f)];
             sigs := !sigs @ [(n, a)]
           | DBwd (n, a) ->
@@ -475,7 +475,7 @@ let load_member dir name role =
       let (ast, gen_err) = match level_decls manifest ast with
         | gen ->
           List.iter (function
-              | DPred (n, a, _) ->
+              | DPred (n, a, _, _) ->
                 if not (List.mem_assoc n !decl_file) then decl_file := !decl_file @ [(n, program)];
                 sigs := !sigs @ [(n, a)]
               | DType (n, cs, _) -> types := !types @ [(n, cs)]
@@ -521,7 +521,7 @@ type ipkg = { i_path : string; i_name : string; i_key : string;
 let load_ipkg path =
   let ast = Parser.parse_file path in
   let preds = List.filter_map (function
-      | DPred (n, _, _) | DBwd (n, _) -> Some n | _ -> None) ast.cdecls in
+      | DPred (n, _, _, _) | DBwd (n, _) -> Some n | _ -> None) ast.cdecls in
   let rules = List.exists (function
       | DStage _ | DLink _ | DFact _ | DHorn _ -> true | _ -> false) ast.cdecls in
   let side = Filename.remove_extension path ^ ".yaml" in

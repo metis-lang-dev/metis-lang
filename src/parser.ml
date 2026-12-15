@@ -388,7 +388,14 @@ let parse ?(file = "") text =
          let args = sig_args p in
          punct p ':';
          let space = expect_ident p in
-         punct p '.'; Hashtbl.replace pred_docs pname (take_docs p); add (DPred (pname, args, space))
+         (* its marks (spec 00 §pred): @NAME or @NAME(a, b), any number, carried to the sidecar for the host *)
+         let rec marks acc = match peek p with
+           | Some (AtMark m) -> ignore (next p); marks ((m, sig_args p) :: acc)
+           | Some AtW | Some AtFirst ->
+             fail "%s: pred %s: @w and @first are marks of a rule or a link, not of a pred" (where p) pname
+           | _ -> List.rev acc in
+         let marks = marks [] in
+         punct p '.'; Hashtbl.replace pred_docs pname (take_docs p); add (DPred (pname, args, space, marks))
        | "bwd" -> named ();
          let bname = expect_ident p in
          let args = sig_args p in

@@ -27219,155 +27219,291 @@
    "atoms": [
     {
      "name": "tick__status",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "tick__status"
+     ]
     },
     {
      "name": "tick__active",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__done",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__stuck",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__want",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__released",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__committed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__yield",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__release",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__grant",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__gen",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "tick__gen"
+     ]
     },
     {
      "name": "tick__goal",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick__revoke",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "tick__stop",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "tick__cancel",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "gen",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resource",
+      "tick__gen",
+      "grant_cause"
+     ]
     },
     {
      "name": "free",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resource"
+     ]
     },
     {
      "name": "holder",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "held",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "age"
+     ]
     },
     {
      "name": "issue",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resource",
+      "ticket"
+     ]
     },
     {
      "name": "serving",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resource",
+      "ticket"
+     ]
     },
     {
      "name": "queued",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource",
+      "ticket"
+     ]
     },
     {
      "name": "skipped",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "resource",
+      "ticket"
+     ]
     },
     {
      "name": "late",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "nolate",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "late_release",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "nocommit",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "commit",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "owing",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "owed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "resource"
+     ]
     },
     {
      "name": "want",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "nowant",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "path",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "offpath",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "tick",
-     "doc": ""
+     "doc": "",
+     "args": []
     },
     {
      "name": "tick_s",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "changed",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain"
+     ]
     },
     {
      "name": "age_of",
-     "doc": ""
+     "doc": "",
+     "args": [
+      "domain",
+      "age"
+     ]
     }
    ],
    "missing": {

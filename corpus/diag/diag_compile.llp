@@ -12,6 +12,8 @@ pred hit(nat) : ns.
 pred mark : ns.
 % row decl-duplicate: mark is declared a second time.
 pred mark : ns.
+% row mark-name-unknown: a pred's mark names nothing declared (its other marks, and @kept alone, are fine).
+pred marked(nat) : ns @kept @ends(nowhere).
 bwd paint(nat,color).
 % row type-unknown: shade is declared nowhere (spec 12) — one row at the
 % first signature naming it, however many name it.

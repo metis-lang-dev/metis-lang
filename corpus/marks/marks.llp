@@ -1,0 +1,20 @@
+% corpus: marks on a pred (spec 00 §pred, spec 21). The language gives a mark no meaning: it carries it, and its
+% arguments, to the sidecar's entry for the pred, for the host to read. Nothing of the program changes with them.
+catalog marks 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type aim {wish question}.
+type level {low fair high}.
+%% it is open
+pred pursuing(aim, level) : w @kept @held.
+%% it came to its end, well
+pred satisfied(aim, level) : w @ends(pursuing).
+%% a word for the person, not a deed
+pred hint(level) : w @advice @say(fair, wish).
+pred plain(level) : w.
+stage act {
+  %% a level reached ends what was open
+  reach [dyn] : pursuing(A, L) -o satisfied(A, L) * hint(L).
+}
+#init pursuing(wish, fair) 1

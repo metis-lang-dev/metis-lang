@@ -175,7 +175,7 @@ let rec product = function
 
 let run src cat ports prog ~init dirs ~brute =
   let (beliefs, tbl, queries, expects, levels) = parse dirs in
-  let sigs = List.filter_map (function DPred (n, ts, _) -> Some (n, ts) | _ -> None)
+  let sigs = List.filter_map (function DPred (n, ts, _, _) -> Some (n, ts) | _ -> None)
       src.cdecls in
   let consts ty = match List.assoc_opt ty cat.Catalog.k_types with
     | Some cs -> cs | None -> [] in

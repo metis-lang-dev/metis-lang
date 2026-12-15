@@ -11,6 +11,7 @@ type token =
   | Ne                     (* <> *)
   | AtW                    (* @w *)
   | AtFirst                (* @first *)
+  | AtMark of string       (* @NAME: a pred's mark *)
   | Range                  (* .. *)
   | Num of string
   | Ident of string

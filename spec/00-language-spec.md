@@ -68,7 +68,16 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      hashing see plain constants)
     namespace   ::= "namespace" ident "produce" "(" ident* ")"
                      ["consume" "(" ident* ")"] "."
-    pred        ::= "pred" ident [sigargs] ":" ident "."
+    pred        ::= "pred" ident [sigargs] ":" ident mark* "."
+    mark        ::= "@" ident [sigargs]       (a mark for the host: the
+                     language gives it no meaning. It is carried, in
+                     source order, to the pred's entry in the sidecar
+                     (spec 21 §6) and printed in the unit's text, so a
+                     mark changed changes the unit's key, never the
+                     program's wire. Each name in its parentheses is a
+                     declared pred, bwd, type or constant
+                     (mark-name-unknown). `@w` and `@first` are a
+                     rule's and a link's, refused on a pred)
     bwd         ::= "bwd" ident [sigargs] "."
     sigargs     ::= "(" ident ("," ident)* ")"
     family      ::= "family" ident "(" ident+ ")" "."

@@ -21,6 +21,7 @@ hiding-shadow error compile
 rule-duplicate error compile
 extends-no-base error compile
 decl-duplicate error compile
+mark-name-unknown error compile
 family-member-unknown error compile
 family-produced error compile
 family-unread warning compile

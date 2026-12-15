@@ -858,4 +858,20 @@ grep -q "no interface is declared" "$WORK/port.no" || { cat "$WORK/port.no"; exi
 [ "$(grep -c '^R ' "$WORK/d.rules")" = 8 ] || { echo "concern: not the desk's eight rules"; exit 1; }
 echo "RULES $n programs = their ground wires; types $(ls "$ROOT"/corpus/types/refused/*.llp | wc -l) refused as written"
 
+echo "== 32. a pred's marks (spec 00 §pred, spec 21): carried, never read by the language"
+# corpus/marks/marks.llp: its wire and its rule wire are those of the same program with its marks taken out; its
+# pretty form keeps them (the unit key moves with a mark); @w on a pred is refused; an undeclared name in a mark is
+# mark-name-unknown (gate 11's fixture row)
+( cd "$ROOT/corpus/marks"
+  sed -E 's/ @[A-Za-z][A-Za-z0-9_-]*(\([^)]*\))?//g' marks.llp > "$WORK/unmarked.llp"
+  grep -q '@' "$WORK/unmarked.llp" && { echo "marks: the strip left a mark"; exit 1; }
+  for k in --wire --rules; do
+    cmp <("$ROOT/src/metisc" $k marks.llp | grep -v '^#') <("$ROOT/src/metisc" $k "$WORK/unmarked.llp" | grep -v '^#') \
+      || { echo "marks: $k differs with marks"; exit 1; }
+  done
+  sed 's/: w @kept @held\./: w @kept @w 2./' marks.llp > "$WORK/marks_w.llp"
+  "$ROOT/src/metisc" --wire "$WORK/marks_w.llp" > "$WORK/marks_w.out" 2>&1 && { echo "marks: @w on a pred was taken"; exit 1; }
+  grep -q "are marks of a rule or a link, not of a pred" "$WORK/marks_w.out" || { cat "$WORK/marks_w.out"; exit 1; } ) || exit 1
+echo "MARKS carried; the program the same without them; @w on a pred refused"
+
 echo "ALL GATES GREEN"

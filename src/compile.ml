@@ -294,7 +294,7 @@ let source_of decls layers (l : Ast.loc) decl doc line (atoms : atom list) =
      else List.map (fun x -> "%% " ^ x) (String.split_on_char '\n' doc))
     @ [ line ] in
   let find_pred n = List.find_opt (function
-      | DPred (m, _, _) | DBwd (m, _) -> m = n | _ -> false) decls in
+      | DPred (m, _, _, _) | DBwd (m, _) -> m = n | _ -> false) decls in
   let pdecls = List.fold_left (fun acc (a : atom) ->
       match find_pred a.pred with
       | Some d when not (List.memq d acc) -> acc @ [ d ]
@@ -302,7 +302,7 @@ let source_of decls layers (l : Ast.loc) decl doc line (atoms : atom list) =
   let ctx = ref (List.map decl_line pdecls) in
   let seen_ns = ref [] in
   List.iter (function
-      | DPred (_, _, sp) when not (List.mem sp !seen_ns) ->
+      | DPred (_, _, sp, _) when not (List.mem sp !seen_ns) ->
         (match List.find_opt (function
              | DNamespace (n, _, _) -> n = sp | _ -> false) decls with
          | Some nd -> seen_ns := !seen_ns @ [ sp ];
@@ -312,7 +312,7 @@ let source_of decls layers (l : Ast.loc) decl doc line (atoms : atom list) =
   let seen_ty = ref [] in
   List.iter (fun d ->
       let args = match d with
-        | DPred (_, a, _) | DBwd (_, a) -> a | _ -> [] in
+        | DPred (_, a, _, _) | DBwd (_, a) -> a | _ -> [] in
       List.iter (fun ty ->
           if not (List.mem ty !seen_ty) then
             match List.find_opt (function
@@ -334,14 +334,14 @@ let source_of decls layers (l : Ast.loc) decl doc line (atoms : atom list) =
 let decl_source decls layers (l : Ast.loc) decl d =
   let ctx = ref [] in
   (match d with
-   | DPred (_, _, sp) ->
+   | DPred (_, _, sp, _) ->
      (match List.find_opt (function
           | DNamespace (n, _, _) -> n = sp | _ -> false) decls with
       | Some nd -> ctx := [ decl_line nd ]
       | None -> ())
    | _ -> ());
   (match d with
-   | DPred (_, args, _) | DBwd (_, args) ->
+   | DPred (_, args, _, _) | DBwd (_, args) ->
      let seen = ref [] in
      List.iter (fun ty ->
          if not (List.mem ty !seen) then
@@ -489,7 +489,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
     match base with
     | Some ((bcat : Catalog.t), (bsrc : Ast.catalog)) ->
       (List.filter_map (function
-           | DPred (n, args, _) -> Some (n, args)
+           | DPred (n, args, _, _) -> Some (n, args)
            | DBwd (n, args) -> Some (n, args)
            | _ -> None)
           bsrc.cdecls,
@@ -524,7 +524,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
   let first_seen = ref [] in
   List.iter (fun (d, (l : Ast.loc)) ->
       let kn = match d with
-        | DPred (n, _, _) -> Some ("pred", n)
+        | DPred (n, _, _, _) -> Some ("pred", n)
         | DBwd (n, _) -> Some ("bwd", n)
         | DType (n, _, _) -> Some ("type", n)
         | DNamespace (n, _, _) -> Some ("namespace", n)
@@ -561,7 +561,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
       | DNamespace (n, prod, cons) ->
         let cons = match cons with Some c -> c | None -> prod in
         namespaces := !namespaces @ [(n, (prod, cons))]
-      | DPred (n, args, space) ->
+      | DPred (n, args, space, _) ->
         preds := !preds @ [(n, space)];
         sigs := set_assoc n args !sigs
       | DBwd (n, args) ->
@@ -581,6 +581,22 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
         p_outputs := !p_outputs @ [pname]
       | _ -> ())
     cat.cdecls;
+
+  (* a pred's marks (spec 00 §pred): the language gives them no meaning, but a mark's argument names something
+     declared: a pred, a bwd, a type or one of its constants (@ends(pursuing): a typo is a finding, not a no-op) *)
+  let known x = List.mem_assoc x !preds || List.mem x !bwd || List.mem_assoc x !types
+                || List.exists (fun (_, cs) -> List.mem x cs) !types
+                || List.mem_assoc x base_sigs || List.mem x base_names in
+  List.iter (fun (d, l) -> match d with
+      | DPred (n, _, _, marks) ->
+        List.iter (fun (m, args) -> List.iter (fun a ->
+            if not (known a) then
+              emitter (decl_source vocab (if cat.clayers <> [] then cat.clayers else base_layers) l ("pred/" ^ n) d)
+                "mark-name-unknown"
+                (Printf.sprintf "pred %s: its mark @%s names '%s', which is not declared" n m a)
+                [ ("pred", n); ("mark", m); ("name", a) ]) args) marks
+      | _ -> ())
+    decl_locs;
 
   (* abstract types (spec 12): `types (...)` names a type that a `type t
      {...}` anywhere in the spliced unit (or the base) completes; one
@@ -603,7 +619,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
   let named = ref [] in
   List.iter (fun (d, l) ->
       let sig_ = match d with
-        | DPred (n, args, _) -> Some ("pred", n, args)
+        | DPred (n, args, _, _) -> Some ("pred", n, args)
         | DBwd (n, args) -> Some ("bwd", n, args)
         | _ -> None in
       match sig_ with
@@ -1109,7 +1125,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                k_interfaces = interfaces;
                k_srcs = List.filter_map (fun (d, l) ->
                    let key = match d with
-                     | DPred (n, _, _) -> Some ("pred/" ^ n)
+                     | DPred (n, _, _, _) -> Some ("pred/" ^ n)
                      | DBwd (n, _) -> Some ("bwd/" ^ n)
                      | DNamespace (n, _, _) -> Some ("namespace/" ^ n)
                      | DType (n, _, _) -> Some ("type/" ^ n)

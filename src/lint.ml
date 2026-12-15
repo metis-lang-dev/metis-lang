@@ -223,13 +223,13 @@ let lint (cat : Ast.catalog) (k : Catalog.t) ~text ?manifest ?path () =
   (* name -> args, the last declaration winning (metispy's dict) *)
   let sigs = Hashtbl.create 32 in
   List.iter (function
-      | DPred (n, args, _) | DBwd (n, args) -> Hashtbl.replace sigs n args
+      | DPred (n, args, _, _) | DBwd (n, args) -> Hashtbl.replace sigs n args
       | _ -> ()) cat.cdecls;
   let iface = List.filter_map (fun (d, (l : Ast.loc)) -> match d with
-      | DPred (n, _, _) when iface_file l.file -> Some n | _ -> None) decl_locs in
+      | DPred (n, _, _, _) when iface_file l.file -> Some n | _ -> None) decl_locs in
   (* preds in declaration order (first occurrence), each with its decl *)
   let decl_of = List.fold_left (fun acc (d, l) -> match d with
-      | DPred (n, _, _) ->
+      | DPred (n, _, _, _) ->
         if List.mem_assoc n acc then List.map (fun (m, x) -> (m, if m = n then (d, l) else x)) acc
         else acc @ [ (n, (d, l)) ]
       | _ -> acc) [] decl_locs in
