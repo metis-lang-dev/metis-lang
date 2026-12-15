@@ -1,0 +1,36 @@
+# metis rule-wire artifact — catalog home v1; GENERATED, do not edit.
+M 1
+N 2 0
+G act rest
+T room - open
+T device - open
+T light device open
+T dimmer light open
+T heater device open boiler
+T quality - closed light_level warmth noise
+T level - closed low high
+T deed - closed begin end
+P in_room device room
+P is room quality level
+P wish room quality level
+P idle device
+P told device deed
+P dimmed dimmer
+P swapped device device
+P spare device
+H mends
+h *dimmer begin light_level low
+h *dimmer end light_level high
+h *heater begin warmth low
+h *light begin light_level low
+h *light end light_level high
+h boiler begin noise low
+h boiler begin warmth low
+R 0 -1 1 mend ; v R room Q quality L level X device D deed ; c is(R,Q,L) idle(X) ; o told(X,D) ; p in_room(X,R) ; g mends(X,D,Q,L)
+R 0 -1 1 dim ; v X dimmer ; c told(X,begin) ; o dimmed(X)
+R 0 -1 1 wished ; v R room X light ; c wish(R,light_level,high) idle(X) ; o told(X,begin) ; p in_room(X,R)
+R 0 -1 2 swap ; v X device Y device D deed Q quality L level ; c spare(X) spare(Y) ; o swapped(X,Y) ; g mends(X,D,Q,L) mends(Y,D,Q,L) ; d X Y
+R 0 1 1 to_rest
+A idle(X) 1
+I
+S 0

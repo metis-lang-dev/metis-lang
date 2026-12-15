@@ -47,6 +47,9 @@ let registry = [
   ("invariant-broken", ("error", "compile"));
   ("type-unknown", ("error", "compile"));
   ("type-abstract", ("warning", "compile"));
+  ("type-parent", ("error", "compile"));
+  ("static-same-member", ("error", "compile"));
+  ("interface-member", ("error", "compile"));
   ("guard-cyclic", ("warning", "compile"));
   ("containment-produce", ("error", "kernel"));
   ("containment-consume", ("error", "kernel"));
@@ -63,8 +66,11 @@ let registry = [
   ("pack-redeclares", ("error", "admission"));
   ("pack-claims-base-namespace", ("error", "admission"));
   ("pack-adds-stage", ("error", "admission"));
+  ("pack-extends-closed", ("error", "admission"));
   ("type-incomplete", ("error", "ground"));
+  ("interface-incomplete", ("error", "ground"));
   ("provenance-shape", ("warning", "loop"));
+  ("type-open", ("error", "runtime"));
   ("reads-undeclared", ("error", "runtime"));
   ("state-budget", ("note", "runtime"));
   ("horn-nonground", ("error", "runtime"));
@@ -173,6 +179,10 @@ let hint code data =
     String.concat "" [ "declare "; g "type"; ", or fix the signature of "; g "pred"; " that names it" ]
   | "type-abstract" ->
     String.concat "" [ "the instance that includes this file completes "; g "type"; " with `type "; g "type"; " "; "{"; "…"; "}"; ".`: ground that instance" ]
+  | "type-parent" ->
+    String.concat "" [ "a subtype stands under one declared type: declare "; g "parent"; ", or take "; g "type"; " out from under it" ]
+  | "static-same-member" ->
+    String.concat "" [ "the members of "; g "type"; " arrive at run time, so a static predicate knows them by type only: compare them in a rule (a shared variable, or X <> Y)" ]
   | "guard-cyclic" ->
     String.concat "" [ "a guard over all of "; "{"; g "vars"; "}"; ", or a precomputed table, makes it acyclic; the program is still correct" ]
   | "pred-undeclared" ->
@@ -201,6 +211,14 @@ let hint code data =
     String.concat "" [ "a pack owns only its own namespaces: put "; g "pred"; " in a namespace the pack declares" ]
   | "pack-adds-stage" ->
     String.concat "" [ "a pack may not add stage "; g "stage"; ": the stage set is the base's" ]
+  | "pack-extends-closed" ->
+    String.concat "" [ "declare "; g "parent"; " `open` in the base, or give "; g "type"; " no parent" ]
+  | "interface-member" ->
+    String.concat "" [ "name a `bwd` predicate with an argument of type "; g "type"; ", or one above or under it" ]
+  | "interface-incomplete" ->
+    String.concat "" [ "say it once for the type: `"; g "pred"; "(…, X, …) :- X : "; g "type"; ".`" ]
+  | "type-open" ->
+    String.concat "" [ "serve the rules (`metisc --rules`), or ground them over stated members (`--members "; g "type"; "=a,b`)" ]
   | "type-incomplete" ->
     String.concat "" [ "ground the instance that includes this file, or complete "; g "type"; " here with `type "; g "type"; " "; "{"; "…"; "}"; ".`" ]
   | "provenance-shape" ->

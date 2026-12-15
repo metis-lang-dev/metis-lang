@@ -1,0 +1,51 @@
+% corpus/types: a home whose rooms and devices arrive at run time (spec 21).
+catalog home 1.
+layers (dyn).
+stages (act rest).
+type room open.
+type device open.
+type light < device open.
+type dimmer < light open.
+type heater < device {boiler} open.
+type quality {light_level warmth noise}.
+type level {low high}.
+type deed {begin end}.
+namespace w produce (dyn).
+
+% what a device does to a quality when a deed is done on it: said once per type, met by every member
+bwd pushes(device, deed, quality, level).
+pushes(X, begin, light_level, high) :- X : light.
+pushes(X, end, light_level, low) :- X : light.
+pushes(X, begin, warmth, high) :- X : heater.
+pushes(boiler, begin, noise, high).
+bwd opp(level, level).
+opp(low, high).
+opp(high, low).
+% a deed that pushes a quality against a level
+bwd mends(device, deed, quality, level).
+mends(X, D, Q, L) :- pushes(X, D, Q, M), opp(L, M).
+
+pred in_room(device, room) : w.
+pred is(room, quality, level) : w.
+pred wish(room, quality, level) : w.
+pred idle(device) : w.
+pred told(device, deed) : w.
+pred dimmed(dimmer) : w.
+pred swapped(device, device) : w.
+pred spare(device) : w.
+
+stage act {
+  %% a room's reading is mended by a device that stands in it
+  mend [dyn] : is(R, Q, L) * $in_room(X, R) * idle(X) * mends(X, D, Q, L) -o told(X, D).
+  %% a dimmer that was told to begin is dimmed
+  dim [dyn] : told(X, begin) * X : dimmer -o dimmed(X).
+  %% any light in a room with a wish for light
+  wished [dyn] : wish(R, light_level, high) * $in_room(X, R) * idle(X) * X : light -o told(X, begin).
+  %% two spares of one kind of use change places
+  swap [dyn] : spare(X) * spare(Y) * X <> Y * mends(X, D, Q, L) * mends(Y, D, Q, L) -o swapped(X, Y) @w 2.
+}
+%% nothing left to do
+qui to_rest [dyn] : act -o rest.
+% every device starts idle, one that arrives later too; the boiler is under way
+#init idle(X) 1
+#init idle(boiler) 0

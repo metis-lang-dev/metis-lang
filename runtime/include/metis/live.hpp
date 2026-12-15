@@ -10,6 +10,10 @@
 //              links — in the NORMATIVE order (refsample.canonical_events:
 //              the artifact sidecar's `canon`), not the wire's
 //              (repl.py _candidates)
+//              A ground wire's candidates come from its event table; a rule
+//              wire's (metisc --rules) are matched against the state
+//              (rules.hpp), and an event's index is then its place among
+//              the events met so far, not the wire's
 //   step()     one normative selection over enabled() and its firing
 //              (repl.py _sample/_fire); Quiet when nothing is enabled —
 //              the host decides (a tick's do-lines, or latch_done)
@@ -33,6 +37,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -64,9 +70,20 @@ enum class StepResult { Fired, Quiet, Done };
 class Live {
   public:
     // canon[i] = wire event i's normative index (sidecar events[i].canon);
-    // empty = the wire's order is the normative one
-    explicit Live(LoadedProgram lp, std::vector<int> canon = {})
-        : lp_(std::move(lp)), tiers_(build_tiers(lp_.program)) {
+    // empty = the wire's order is the normative one. A rule wire takes none:
+    // the matcher orders its own events
+    explicit Live(LoadedProgram lp, std::vector<int> canon = {}) : lp_(std::move(lp)) {
+        if (lp_.rules) {
+            if (!canon.empty()) throw std::invalid_argument("canon: a rule wire has no event table");
+            factors_ = factors_of(*lp_.rules);
+            matcher_ = std::make_unique<Matcher>(std::move(*lp_.rules), lp_.program, lp_.refs,
+                                                 lp_.atoms);
+            lp_.rules.reset();
+            reset();
+            return;
+        }
+        factors_ = factors_of(lp_.refs);
+        tiers_ = build_tiers(lp_.program);
         const size_t n = lp_.program.events.size();
         if (canon.empty())
             for (size_t i = 0; i < n; ++i) canon.push_back(static_cast<int>(i));
@@ -74,14 +91,13 @@ class Live {
             throw std::invalid_argument("canon: " + std::to_string(canon.size()) +
                                         " entries for " + std::to_string(n) +
                                         " events");
-        canon_ = canon;
-        order_.assign(n, -1);
-        for (size_t i = 0; i < n; ++i) {
-            const int c = canon_[i];
-            if (c < 0 || c >= static_cast<int>(n) || order_[c] != -1)
+        std::vector<bool> taken(n, false);
+        for (int c : canon) {
+            if (c < 0 || c >= static_cast<int>(n) || taken[c])
                 throw std::invalid_argument("canon is not a permutation");
-            order_[c] = static_cast<int>(i);
+            taken[c] = true;
         }
+        canon_ = std::move(canon);
         reset();
     }
     Live(const Live&) = delete;              // the policy holds &lp_.atoms
@@ -90,7 +106,7 @@ class Live {
     // the weight ports, bound (fail-fast on an unbound factor, as
     // make_weight_policy); an empty registry leaves the tier unpriced
     void bind(const Registry& reg) {
-        policy_ = make_weight_policy(lp_.refs, reg, lp_.atoms);
+        policy_ = make_weight_policy(lp_.refs, factors_, reg, lp_.atoms);
     }
 
     void seed(uint64_t s) { rng_ = SplitMix64(s); }
@@ -100,14 +116,35 @@ class Live {
         std::map<Atom, int> counts;
         for (const auto& [a, n] : lp_.program.init)
             if (n > 0) counts[a] = n;
+        for (const auto& [t, m] : arrived())
+            for (const auto& [a, n] : matcher_->brings(m)) counts[a] = n;
         set_counts_(std::move(counts));
         stage_ = lp_.program.init_stage;
         quiet_stage_ = -2;
         fired_ = 0;
     }
 
+    // the weight ports the program prices
+    const std::set<std::string>& factors() const { return factors_; }
+    bool matched() const { return matcher_ != nullptr; }
+
     // Replace the host's mask for this loaded program. It is independent of
     // the counts, rng and snapshot. Validate the whole replacement first.
+    // mask: the events named; mask_rules: every clause of the rules named, in
+    // whichever wire (a rule program's events have no index ahead)
+    void mask_rules(const std::set<std::string>& names) {
+        std::set<std::string> known;
+        if (matcher_) {
+            for (const Rule& r : matcher_->rules().rules)
+                if (r.post < 0) known.insert(r.name);
+        } else {
+            for (const Event& e : lp_.program.events)
+                if (e.post < 0) known.insert(rule_name(e));
+        }
+        for (const auto& n : names)
+            if (!known.count(n)) throw std::invalid_argument("mask: no clause rule '" + n + "'");
+        masked_rules_ = names;
+    }
     void mask(const std::vector<int>& indices) {
         std::vector<bool> next(lp_.program.events.size(), false);
         for (int i : indices) {
@@ -119,27 +156,34 @@ class Live {
         masked_ = std::move(next);
     }
 
-    // the firing tier, (wire index, weight) in the normative order. The
-    // candidates are the tier index's (keyless + those keyed by a present
+    // the events that may fire from `counts`, in the normative order. A
+    // ground program's are the tier index's (keyless + those keyed by a present
     // atom), sorted by canon index: an event left out has a consume atom at
     // count 0, so the full scan weighs it 0 and drops it too — the same
     // list, element for element (eval-perf step 2g)
-    std::vector<std::pair<int, double>> enabled() const {
+    void candidates(int stage, int tier, const Counts& counts, std::vector<int>& out) {
+        if (matcher_) return matcher_->candidates(stage, tier, counts, out);
+        const TierIndex& t = tiers_[stage * 2 + tier];
+        out = t.keyless;
+        for (const auto& [a, n] : counts) {
+            auto it = t.by_atom.find(a);
+            if (it != t.by_atom.end())
+                out.insert(out.end(), it->second.begin(), it->second.end());
+        }
+        std::sort(out.begin(), out.end(),
+                  [this](int x, int y) { return canon_[x] < canon_[y]; });
+    }
+
+    // the firing tier, (index, weight) in the normative order
+    std::vector<std::pair<int, double>> enabled() {
         std::vector<std::pair<int, double>> ws;
         if (stage_ == kDone) return ws;
+        std::vector<int> cand;
         for (int tier = 0; tier < 2; ++tier) {
-            const TierIndex& t = tiers_[stage_ * 2 + tier];
-            std::vector<int> cand(t.keyless);
-            for (const auto& [a, n] : counts_) {
-                auto it = t.by_atom.find(a);
-                if (it != t.by_atom.end())
-                    cand.insert(cand.end(), it->second.begin(), it->second.end());
-            }
-            std::sort(cand.begin(), cand.end(),
-                      [this](int x, int y) { return canon_[x] < canon_[y]; });
+            candidates(stage_, tier, counts(), cand);
             for (int i : cand) {
-                if (!masked_.empty() && masked_[i]) continue;
                 const Event& e = lp_.program.events[i];
+                if (is_masked(i, e)) continue;
                 const double n = transition_count(e, dense_);
                 const double w = n ? e.weight * n : 0.0;
                 if (w > 0) ws.emplace_back(i, w);
@@ -194,15 +238,80 @@ class Live {
         }
         ev.name = ev.ops.empty() ? "tick" : "do";
         for (const auto& op : ev.ops) ev.name += " " + op;
-        if (stage_ == kDone)                 // a tick revives (G6)
-            stage_ = quiet_stage_ != -2 ? quiet_stage_ : lp_.program.init_stage;
         std::map<Atom, int> counts;
         for (const auto& [a, n] : after)
             if (n > 0) counts[lp_.atoms.get(a)] = n;
+        admit(counts);
+        if (stage_ == kDone)                 // a tick revives (G6)
+            stage_ = quiet_stage_ != -2 ? quiet_stage_ : lp_.program.init_stage;
         set_counts_(std::move(counts));
         ev.stage = stage_;
         ++fired_;
         return ev;
+    }
+
+    // Members of the open types (spec 21): a rule program's only. The state
+    // holds an atom over one between its arrival and its leaving, never
+    // outside them. It brings what the program's `#init` says of its type,
+    // and leaves once the state says no more of it than that
+    void arrive(const std::string& type, const std::string& name) {
+        Matcher& m = open_types();
+        if (!m.arrive(type, name)) return;
+        std::map<Atom, int> counts = counts_;
+        for (const auto& [a, n] : m.brings(name)) counts[a] = n;
+        set_counts_(std::move(counts));
+    }
+    void leave(const std::string& name) {
+        Matcher& m = open_types();
+        const auto here = m.arrived();
+        if (std::none_of(here.begin(), here.end(), [&](const auto& x) { return x.second == name; })) return;
+        const auto brought = m.brings(name);
+        std::map<Atom, int> counts = counts_;
+        for (const auto& [a, n] : counts_) {
+            if (!m.names(a, name)) continue;
+            auto it = brought.find(a);
+            if (it == brought.end() || it->second != n)
+                throw std::invalid_argument("'" + name + "' is still held: " + lp_.atoms.names[a]);
+            counts.erase(a);
+        }
+        set_counts_(std::move(counts));
+        m.leave(name);
+    }
+    // the events of the rules so named that agree with `given`, by name, the
+    // state apart: "may she ever", asked of either wire
+    std::vector<std::string> instances(const std::string& rule,
+                                       const std::map<std::string, std::string>& given,
+                                       size_t limit) {
+        std::set<std::string> out;
+        bool known = false;
+        if (matcher_) {
+            const auto& rs = matcher_->rules().rules;
+            for (size_t i = 0; i < rs.size(); ++i)
+                if (rs[i].name == rule) {
+                    known = true;
+                    for (auto& n : matcher_->instances(static_cast<int>(i), given, limit)) out.insert(n);
+                }
+        } else {
+            for (const Event& e : lp_.program.events)
+                if (rule_name(e) == rule) {
+                    known = true;
+                    if (limit && out.size() >= limit) break;
+                    const std::string vs = e.name.size() > rule.size()
+                        ? "," + e.name.substr(rule.size() + 1, e.name.size() - rule.size() - 2) + "," : ",";
+                    if (std::all_of(given.begin(), given.end(), [&](const auto& g) {
+                            return vs.find("," + g.first + "=" + g.second + ",") != std::string::npos;
+                        }))
+                        out.insert(e.name);
+                }
+        }
+        if (!known) throw std::invalid_argument("no rule '" + rule + "'");
+        return {out.begin(), out.end()};
+    }
+    const Matcher* matcher() const { return matcher_.get(); }
+
+    std::vector<std::pair<std::string, std::string>> arrived() const {
+        if (!matcher_) return {};
+        return matcher_->arrived();
     }
 
     // nothing can fire and the host's episode is over: remember the
@@ -219,7 +328,9 @@ class Live {
     }
     size_t fired() const { return fired_; }
     const LoadedProgram& program() const { return lp_; }
-    int canon(int i) const { return canon_.at(i); }
+    // an event's normative index; -1 in a rule program, which has no whole
+    // table to count in
+    int canon(int i) const { return matcher_ ? -1 : canon_.at(i); }
 
     // the counts, (atom id, n) sorted by id — the kernel's form
     Counts counts() const { return Counts(counts_.begin(), counts_.end()); }
@@ -237,6 +348,7 @@ class Live {
                         "\nquiet " + (quiet_stage_ == -2 ? "-" : stage_ref(quiet_stage_)) +
                         "\nrng " + std::to_string(rng_.state) +
                         "\nfired " + std::to_string(fired_) + "\n";
+        for (const auto& [t, m] : arrived()) s += "member " + t + " " + m + "\n";
         for (const auto& [a, n] : named_counts())
             s += "count " + a + " " + std::to_string(n) + "\n";
         return s;
@@ -249,6 +361,14 @@ class Live {
         std::map<Atom, int> counts;
         for (const auto& [a, n] : p.counts)
             if (n > 0) counts[lp_.atoms.get(a)] = n;
+        const auto before = arrived();
+        try {
+            set_arrived(p.members);
+            admit(counts);
+        } catch (...) {
+            set_arrived(before);
+            throw;
+        }
         set_counts_(std::move(counts));
         stage_ = p.stage;
         quiet_stage_ = p.quiet;
@@ -267,8 +387,12 @@ class Live {
         return State{p.stage, Counts(counts.begin(), counts.end())};
     }
 
-    ForwardProjection project(const State& from, int steps) const {
-        return ForwardProjection(lp_.program, from, steps, policy_);
+    ForwardProjection project(const State& from, int steps) {
+        if (!matcher_) return ForwardProjection(lp_.program, from, steps, policy_);
+        return ForwardProjection(
+            std::shared_ptr<const Program>(std::shared_ptr<void>(), &lp_.program),
+            [this](int s, int t, const Counts& c, std::vector<int>& out) { candidates(s, t, c, out); },
+            from, steps, policy_);
     }
 
     // P(every observed atom has exactly its count | from, steps): an atom
@@ -326,7 +450,25 @@ class Live {
         uint64_t rng = 0;
         size_t fired = 0;
         std::map<std::string, int> counts;
+        std::vector<std::pair<std::string, std::string>> members;
     };
+
+    Matcher& open_types() {
+        if (!matcher_) throw std::invalid_argument("a ground program's types are closed");
+        return *matcher_;
+    }
+    void set_arrived(const std::vector<std::pair<std::string, std::string>>& members) {
+        if (!matcher_ && members.empty()) return;
+        for (const auto& [t, m] : arrived()) open_types().leave(m);
+        for (const auto& [t, m] : members) open_types().arrive(t, m);
+    }
+    // a state holds no atom over a member nobody declared
+    void admit(const std::map<Atom, int>& counts) {
+        if (!matcher_) return;
+        for (const auto& [a, n] : counts)
+            if (const std::string why = matcher_->refuse(a); !why.empty())
+                throw std::invalid_argument(why);
+    }
 
     // a stage by name when its name is unique and not empty (a wire
     // without the sidecar's names): "#<index>" otherwise
@@ -366,7 +508,11 @@ class Live {
             else if (tag == "quiet") { p.quiet = v == "-" ? -2 : stage_of(v); quiet = true; }
             else if (tag == "rng") { p.rng = std::stoull(v); rng = true; }
             else if (tag == "fired") { p.fired = std::stoull(v); fired = true; }
-            else if (tag == "count") {
+            else if (tag == "member") {
+                std::string m;
+                ls >> m;
+                p.members.emplace_back(v, m);
+            } else if (tag == "count") {
                 int n;
                 if (!(ls >> n) || n < 0)
                     throw std::invalid_argument("snapshot: bad count line '" + line + "'");
@@ -395,7 +541,7 @@ class Live {
         const Event& e = lp_.program.events[i];
         if (out) {
             out->index = i;
-            out->canon = canon_[i];
+            out->canon = canon(i);
             out->kind = e.post >= 0 ? "link" : "clause";
             out->stage = stage_;
             out->post = e.post;
@@ -441,10 +587,19 @@ class Live {
         return out;
     }
 
+    static std::string rule_name(const Event& e) { return e.name.substr(0, e.name.find('[')); }
+    bool is_masked(int i, const Event& e) const {
+        if (static_cast<size_t>(i) < masked_.size() && masked_[i]) return true;
+        return !masked_rules_.empty() && e.post < 0 && masked_rules_.count(rule_name(e));
+    }
+
     LoadedProgram lp_;
-    std::vector<int> canon_, order_;   // wire→canon, canon→wire
+    std::unique_ptr<Matcher> matcher_;  // a rule program's; null for a ground one
+    std::vector<int> canon_;            // a ground program's normative order
+    std::set<std::string> factors_;
     Policy policy_;
     std::vector<bool> masked_;
+    std::set<std::string> masked_rules_;
     SplitMix64 rng_{0};
     std::vector<TierIndex> tiers_;     // the rarest-atom index (kernel.hpp)
     std::map<Atom, int> counts_;

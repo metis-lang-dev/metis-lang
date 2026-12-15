@@ -241,7 +241,7 @@ let level_decls manifest (ast : Ast.catalog) =
   let levels = map "levels" and beliefs = map "beliefs" in
   let decls = ast.Ast.cdecls in
   let pred_sig n = List.find_map (function Ast.DPred (m, ts, ns) when m = n -> Some (ts, ns) | _ -> None) decls in
-  let type_of n = List.find_map (function Ast.DType (m, cs) when m = n -> Some cs | _ -> None) decls in
+  let type_of n = List.find_map (function Ast.DType (m, cs, _) when m = n -> Some cs | _ -> None) decls in
   let has_port p = List.exists (function Ast.DPort { pkind = Ast.Weight; pname; _ } -> pname = p | _ -> false) decls in
   let rules = List.concat_map (function Ast.DStage st -> st.Ast.srules | _ -> []) decls in
   let fail name code fmt = Printf.ksprintf (fun t ->
@@ -291,7 +291,7 @@ let level_decls manifest (ast : Ast.catalog) =
                   | None, Some _ -> ()
                   | None, None ->
                     gen_type := Some (name, names);
-                    out := !out @ [Ast.DType ("level", names)]));
+                    out := !out @ [Ast.DType ("level", names, { Ast.parent = None; opened = false })]));
               if not (has_port port) then begin
                 let read = List.find_map (fun (r : Ast.rule) -> List.find_map (function
                     | Ast.BAtom a when a.Ast.persist && a.Ast.pred = name && a.Ast.terms <> [] -> Some (List.tl a.Ast.terms)
@@ -438,7 +438,7 @@ let load_member dir name role =
           | DBwd (n, a) ->
             if not (List.mem_assoc n !decl_file) then decl_file := !decl_file @ [(n, f)];
             sigs := !sigs @ [(n, a)]; bwd := n :: !bwd
-          | DType (n, cs) -> types := !types @ [(n, cs)]
+          | DType (n, cs, _) -> types := !types @ [(n, cs)]
           | DTypes ns -> abstract := !abstract @ ns
           | DFact a -> facts := !facts @ [a]
           | DStage s ->
@@ -478,7 +478,7 @@ let load_member dir name role =
               | DPred (n, a, _) ->
                 if not (List.mem_assoc n !decl_file) then decl_file := !decl_file @ [(n, program)];
                 sigs := !sigs @ [(n, a)]
-              | DType (n, cs) -> types := !types @ [(n, cs)]
+              | DType (n, cs, _) -> types := !types @ [(n, cs)]
               | _ -> ()) gen;
           (with_levels ~manifest ast, None)
         | exception Compile.Lang_error ms -> (ast, Some (refusal ms)) in

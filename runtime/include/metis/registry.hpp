@@ -15,6 +15,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -177,40 +178,43 @@ class Registry {
     std::unordered_map<std::string, GuardBinding> guards_;
 };
 
-// refs[i] pairs with program.events[i] (empty factor = static weight).
+// refs[i] pairs with program.events[i] (empty factor = static weight). The
+// policy reads refs when it prices (a matched program adds events as it meets
+// them), so refs and atoms outlive it; `factors` are the ports resolved now.
 inline Policy make_weight_policy(const std::vector<WeightRef>& refs,
-                                 const Registry& reg,
-                                 Interner& atoms) {
-    struct Hook {
-        Binding fn;                  // resolved: overlays + base
-        std::vector<std::string> args;
-        bool complement;
-    };
-    auto hooks = std::make_shared<
-        std::unordered_map<int, Hook>>();
-    for (size_t i = 0; i < refs.size(); ++i) {
-        if (refs[i].factor.empty()) continue;
-        (*hooks)[static_cast<int>(i)] =
-            Hook{reg.resolved(refs[i].factor), refs[i].args,
-                 refs[i].complement};
-    }
-    return [hooks, &atoms](int, const Counts& counts,
-                           std::vector<std::pair<int, double>>& ws) {
+                                 const std::set<std::string>& factors,
+                                 const Registry& reg, Interner& atoms) {
+    auto bound = std::make_shared<std::unordered_map<std::string, Binding>>();
+    for (const auto& f : factors) bound->emplace(f, reg.resolved(f));
+    return [bound, &refs, &atoms](int, const Counts& counts,
+                                  std::vector<std::pair<int, double>>& ws) {
         CountsView view{counts, atoms};
         std::vector<std::pair<int, double>> out;
         out.reserve(ws.size());
         for (auto& [i, w] : ws) {
-            auto it = hooks->find(i);
-            if (it == hooks->end()) {
+            const WeightRef& ref = refs[i];
+            if (ref.factor.empty()) {
                 out.emplace_back(i, w);
                 continue;
             }
-            double f = it->second.fn(it->second.args, view);
-            if (it->second.complement) f = 1.0 - f;
+            double f = bound->at(ref.factor)(ref.args, view);
+            if (ref.complement) f = 1.0 - f;
             if (f > 0) out.emplace_back(i, w * f);
         }
         ws = std::move(out);
     };
+}
+
+inline std::set<std::string> factors_of(const std::vector<WeightRef>& refs) {
+    std::set<std::string> out;
+    for (const auto& r : refs)
+        if (!r.factor.empty()) out.insert(r.factor);
+    return out;
+}
+
+inline Policy make_weight_policy(const std::vector<WeightRef>& refs,
+                                 const Registry& reg, Interner& atoms) {
+    return make_weight_policy(refs, factors_of(refs), reg, atoms);
 }
 
 }  // namespace metis

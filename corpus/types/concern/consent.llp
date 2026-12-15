@@ -1,0 +1,22 @@
+% consent: a grave act waits for its owner's yes, whoever asked for it and whichever agent does it
+catalog consent 1.
+layers (dyn ext).
+stages (desk ends).
+include "vocabulary.llp".
+pred asked(person, act) : desk.
+pred owns(person, act) : desk.
+pred waits(person, act) : desk.
+pred says_yes(person, act) : desk.
+pred says_no(person, act) : desk.
+stage desk {
+  %% a light act needs no one's word
+  clear_light [dyn] : asked(P, A) * risks(A, light) -o cleared(A).
+  %% the owner's own request is the owner's word
+  clear_own [dyn] : asked(P, A) * $owns(P, A) * risks(A, grave) -o cleared(A).
+  %% a grave act asked for by another waits for its owner
+  hold [dyn] : asked(P, A) * $owns(O, A) * risks(A, grave) * P <> O -o waits(O, A).
+  %% the owner agrees
+  agree [dyn] : waits(O, A) * says_yes(O, A) -o cleared(A).
+  %% the owner declines
+  decline [dyn] : waits(O, A) * says_no(O, A) -o ended(A, refused).
+}

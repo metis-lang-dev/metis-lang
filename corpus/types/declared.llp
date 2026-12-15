@@ -1,0 +1,18 @@
+% An open type that no variable ranges over (spec 21 §3): the program grounds as ever, whatever arrives.
+catalog declared 1.
+layers (dyn).
+stages (act).
+type room {attic} open.
+type level {low high}.
+namespace w produce (dyn).
+pred warm(room) : w.
+pred heat(level) : w.
+pred fan(level) : w.
+stage act {
+  %% The fan follows the heat.
+  follow [dyn] : $heat(L) * fan(K) * L <> K -o fan(L).
+  %% The attic is warm: the fan runs high.
+  attic [dyn] : warm(attic) * fan(low) -o fan(high).
+}
+#init fan(low) 1
+#steps 3

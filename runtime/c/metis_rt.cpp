@@ -132,6 +132,7 @@ struct metis_rt {
     std::unique_ptr<metis::Sha256> body;   // the canonical body's digest, at the first key
     std::string atom_name;
     std::vector<const char*> names;
+    std::vector<std::string> texts;        // rule_at's and instances' strings
 
     void loaded(std::unique_ptr<metis::Live> l) {
         live = std::move(l);
@@ -167,10 +168,10 @@ struct metis_rt {
 
     // the ports `l` prices that are not bound here
     std::vector<std::string> missing(const metis::Live& l) const {
-        std::set<std::string> need;
-        for (const auto& r : l.program().refs)
-            if (!r.factor.empty() && !weights.count(r.factor)) need.insert(r.factor);
-        return {need.begin(), need.end()};
+        std::vector<std::string> out;
+        for (const auto& f : l.factors())
+            if (!weights.count(f)) out.push_back(f);
+        return out;
     }
 
     // price `l` with the bindings when every port it prices is bound
@@ -386,6 +387,95 @@ metis_rt_status metis_rt_mask_clauses(metis_rt* rt, const int* indices, size_t n
         std::vector<int> mask;
         if (n_indices) mask.assign(indices, indices + n_indices);
         rt->need().mask(mask);
+    });
+}
+
+metis_rt_status metis_rt_mask_rules(metis_rt* rt, const char* const* names, size_t n_names) {
+    return guard(rt, [&] {
+        if (n_names && !names) throw Fail{METIS_RT_EARG, "mask_rules: no names"};
+        std::set<std::string> mask;
+        for (size_t i = 0; i < n_names; ++i) {
+            if (!names[i]) throw Fail{METIS_RT_EARG, "mask_rules: a NULL name"};
+            mask.insert(names[i]);
+        }
+        rt->need().mask_rules(mask);
+    });
+}
+
+metis_rt_status metis_rt_matched(metis_rt* rt, int* matched) {
+    return guard(rt, [&] {
+        if (!matched) throw Fail{METIS_RT_EARG, "matched: output"};
+        *matched = rt->need().matched() ? 1 : 0;
+    });
+}
+
+metis_rt_status metis_rt_n_rules(metis_rt* rt, size_t* n) {
+    return guard(rt, [&] {
+        if (!n) throw Fail{METIS_RT_EARG, "n_rules: output"};
+        const metis::Matcher* m = rt->need().matcher();
+        *n = m ? m->rules().rules.size() : 0;
+    });
+}
+
+metis_rt_status metis_rt_rule_at(metis_rt* rt, size_t i, metis_rt_rule_def* def) {
+    return guard(rt, [&] {
+        if (!def) throw Fail{METIS_RT_EARG, "rule_at: output"};
+        const metis::Matcher* m = rt->need().matcher();
+        if (!m || i >= m->rules().rules.size())
+            throw Fail{METIS_RT_EARG, "rule_at: no rule " + std::to_string(i)};
+        const metis::Rule& r = m->rules().rules[i];
+        rt->texts.assign(r.vars.begin(), r.vars.end());
+        for (int t : r.types) rt->texts.push_back(m->rules().types.all[t].name);
+        for (const auto* side : {&r.consume, &r.produce, &r.persist, &r.guards})
+            for (const metis::Pattern& p : *side) rt->texts.push_back(m->text(r, p));
+        rt->names.clear();
+        for (const std::string& s : rt->texts) rt->names.push_back(s.c_str());
+        const char* const* at = rt->names.data();
+        auto take = [&at](size_t n) { const char* const* p = at; at += n; return p; };
+        def->name = r.name.c_str();
+        def->kind = r.post >= 0 ? METIS_RT_LINK : METIS_RT_CLAUSE;
+        def->stage = r.stage;
+        def->post = r.post;
+        def->weight = r.weight;
+        def->vars = take(def->n_vars = r.vars.size());
+        def->types = take(r.types.size());
+        def->consume = take(def->n_consume = r.consume.size());
+        def->produce = take(def->n_produce = r.produce.size());
+        def->persist = take(def->n_persist = r.persist.size());
+        def->guards = take(def->n_guards = r.guards.size());
+    });
+}
+
+metis_rt_status metis_rt_instances(metis_rt* rt, const char* rule, const char* const* vars,
+                                   const char* const* values, size_t n, size_t limit,
+                                   const char* const** names, size_t* n_names) {
+    return guard(rt, [&] {
+        if (!rule || !names || !n_names || (n && (!vars || !values)))
+            throw Fail{METIS_RT_EARG, "instances: a rule, values, and outputs"};
+        std::map<std::string, std::string> given;
+        for (size_t i = 0; i < n; ++i) {
+            if (!vars[i] || !values[i]) throw Fail{METIS_RT_EARG, "instances: a NULL value"};
+            given[vars[i]] = values[i];
+        }
+        rt->texts = rt->need().instances(rule, given, limit);
+        rt->names.clear();
+        for (const std::string& s : rt->texts) rt->names.push_back(s.c_str());
+        *names = rt->names.data();
+        *n_names = rt->names.size();
+    });
+}
+
+metis_rt_status metis_rt_member(metis_rt* rt, const char* type, const char* name) {
+    return guard(rt, [&] {
+        if (!type || !name) throw Fail{METIS_RT_EARG, "member: a type and a name"};
+        rt->need().arrive(type, name);
+    });
+}
+
+metis_rt_status metis_rt_member_leave(metis_rt* rt, const char* name) {
+    return guard(rt, [&] {
+        if (!name) throw Fail{METIS_RT_EARG, "member_leave: a name"};
+        rt->need().leave(name);
     });
 }
 
@@ -630,9 +720,12 @@ metis_rt_status metis_rt_program_key(metis_rt* rt, const char* stage, const meti
                                      size_t n, char key[65]) {
     return guard(rt, [&] {
         if (!key || (n && !counts)) throw Fail{METIS_RT_EARG, "program_key: counts, and an output"};
-        const auto& lp = rt->need().program();
+        const metis::Live& l = rt->need();
+        const auto& lp = l.program();
         const auto& p = lp.program;
-        if (!rt->body) rt->body = std::make_unique<metis::Sha256>(metis::body_digest(p, lp.atoms));
+        if (!rt->body)
+            rt->body = std::make_unique<metis::Sha256>(
+                l.matched() ? *lp.rule_body : metis::body_digest(p, lp.atoms));
         std::map<std::string, int> m;
         if (counts) {
             for (size_t i = 0; i < n; ++i) {
@@ -643,7 +736,7 @@ metis_rt_status metis_rt_program_key(metis_rt* rt, const char* stage, const meti
             for (const auto& [a, c] : p.init) m[lp.atoms.names[a]] += c;
         }
         const std::string s = stage ? std::string(stage) : p.stage_names.at(p.init_stage);
-        const std::string k = metis::program_key(*rt->body, s, m);
+        const std::string k = metis::program_key(*rt->body, s, m, l.arrived());
         std::memcpy(key, k.c_str(), 65);
     });
 }

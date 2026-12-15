@@ -24,3 +24,6 @@ val run : wire:(manifest:string -> string -> string list * string * string) -> o
    a served file and its extensions -> the wire lines, the program key, the sidecar. *)
 val run_package : bundle:(manifest:string -> string -> string list -> string list * string * string) -> opts -> ?serve:string
   -> ?extensions:string list -> string -> string list * int
+
+(* a manifest's `carried: rules` (spec 21 §5) *)
+val carried_rules : (string * Iface.y) list -> bool

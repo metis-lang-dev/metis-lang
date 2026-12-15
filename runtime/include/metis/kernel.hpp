@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -170,6 +171,11 @@ using Dist = std::unordered_map<State, double, StateHash>;
 using Policy = std::function<void(
     int stage, const Counts&, std::vector<std::pair<int, double>>&)>;
 
+// the events that may fire in a state, by (stage, tier): tier 0 = clauses,
+// 1 = links. Every event left out weighs 0 there.
+using Candidates = std::function<void(
+    int stage, int tier, const Counts&, std::vector<int>& out)>;
+
 // per-slice observer (the BT.cpp logger seam): called after every
 // step with (t, slice distribution) — feed it your tracer, a
 // file, or nothing. Purely observational; the measure is untouched.
@@ -202,7 +208,15 @@ class ForwardProjection {
                       Policy policy = nullptr,
                       Observer observe = nullptr,
                       size_t max_states = 0)
-        : prog_(p), policy_(std::move(policy)), tiers_(build_tiers(p)) {
+        : ForwardProjection(std::make_shared<const Program>(p), by_tiers(p), std::move(from),
+                            steps, std::move(policy), std::move(observe), max_states) {}
+
+    // over a program whose events `candidates` finds as it goes (a matched
+    // one, rules.hpp): `p` is read again at every event, never copied
+    ForwardProjection(std::shared_ptr<const Program> p, Candidates candidates, State from,
+                      int steps, Policy policy = nullptr, Observer observe = nullptr,
+                      size_t max_states = 0)
+        : prog_(std::move(p)), policy_(std::move(policy)), candidates_(std::move(candidates)) {
         Dist dist;
         dist.emplace(std::move(from), 1.0);
         for (int t = 0; t < steps; ++t) {
@@ -247,18 +261,12 @@ class ForwardProjection {
         if (stage == kDone) return {{-1, 1.0}};
         for (int tier = 0; tier < 2; ++tier) {
             std::vector<std::pair<int, double>> ws;
-            const TierIndex& t = tiers_[stage * 2 + tier];
-            auto consider = [&](int i) {
-                const Event& e = prog_.events[i];
+            std::vector<int> found;
+            candidates_(stage, tier, counts, found);
+            for (int i : found) {
+                const Event& e = prog_->events[i];
                 double w = e.weight * transition_count(e, counts);
                 if (w > 0) ws.emplace_back(i, w);
-            };
-            for (int i : t.keyless) consider(i);
-            for (const auto& [a, n] : counts) {
-                if (n <= 0) continue;
-                auto it = t.by_atom.find(a);
-                if (it == t.by_atom.end()) continue;
-                for (int i : it->second) consider(i);
             }
             if (!ws.empty() && policy_ && tier == 0)
                 policy_(stage, counts, ws);
@@ -276,7 +284,7 @@ class ForwardProjection {
 
     State apply_(int stage, const Counts& counts, int e) const {
         if (e < 0) return State{kDone, counts};
-        const Event& ev = prog_.events[e];
+        const Event& ev = prog_->events[e];
         std::map<Atom, int> knew(counts.begin(), counts.end());
         for (const auto& [a, n] : ev.consume) knew[a] -= n;
         for (const auto& [a, n] : ev.produce) knew[a] += n;
@@ -304,10 +312,25 @@ class ForwardProjection {
         return out;
     }
 
-    Program prog_;
+    // a ground program's: the rarest-atom index, in its own order
+    static Candidates by_tiers(const Program& p) {
+        auto tiers = std::make_shared<const std::vector<TierIndex>>(build_tiers(p));
+        return [tiers](int stage, int tier, const Counts& counts, std::vector<int>& out) {
+            const TierIndex& t = (*tiers)[stage * 2 + tier];
+            out = t.keyless;
+            for (const auto& [a, n] : counts) {
+                if (n <= 0) continue;
+                auto it = t.by_atom.find(a);
+                if (it != t.by_atom.end())
+                    out.insert(out.end(), it->second.begin(), it->second.end());
+            }
+        };
+    }
+
+    std::shared_ptr<const Program> prog_;
     Policy policy_;
+    Candidates candidates_;
     bool overflowed_ = false;
-    std::vector<TierIndex> tiers_;
     Dist final_;
 };
 

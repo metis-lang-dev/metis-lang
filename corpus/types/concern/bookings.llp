@@ -1,0 +1,6 @@
+% the calendar agent's acts
+catalog booking_acts 1.
+extends desk.
+provenance hand "corpus" "2026-12-15".
+type booking < act open.
+risks(X, grave) :- X : booking.

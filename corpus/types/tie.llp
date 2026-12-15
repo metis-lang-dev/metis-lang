@@ -1,0 +1,15 @@
+% corpus/types: events alike but for who serves: run-time members stand bytewise, whatever type they are of (spec 21 §5).
+catalog tie 1.
+layers (dyn).
+stages (act).
+type dev open.
+type lamp < dev open.
+namespace w produce (dyn).
+pred go : w.
+pred done : w.
+bwd can(dev).
+can(X) :- X : dev.
+stage act {
+  %% any device serves
+  serve [dyn] : go * can(X) -o done.
+}

@@ -28,6 +28,9 @@ invariant-member-unknown error compile
 invariant-broken error compile
 type-unknown error compile
 type-abstract warning compile
+type-parent error compile
+static-same-member error compile
+interface-member error compile
 guard-cyclic warning compile
 containment-produce error kernel
 containment-consume error kernel
@@ -44,8 +47,11 @@ namespace-layer-unknown error kernel
 pack-redeclares error admission
 pack-claims-base-namespace error admission
 pack-adds-stage error admission
+pack-extends-closed error admission
 type-incomplete error ground
+interface-incomplete error ground
 provenance-shape warning loop
+type-open error runtime
 reads-undeclared error runtime
 state-budget note runtime
 horn-nonground error runtime

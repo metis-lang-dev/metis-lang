@@ -42,7 +42,7 @@ set_target_properties(metis_rt PROPERTIES
   SOVERSION 0)
 
 foreach(tool metis_run sample_run fw_smoke budget_smoke evaluator_smoke
-             ir_eval_smoke live_run project_run)
+             ir_eval_smoke live_run project_run rules_check)
   add_executable(${tool} tools/${tool}.cpp)
   target_link_libraries(${tool} PRIVATE metis_kernel)
 endforeach()
@@ -53,6 +53,8 @@ add_executable(metis_rt_abi_smoke tests/abi_smoke.c)
 target_link_libraries(metis_rt_abi_smoke PRIVATE metis_rt)
 add_executable(metis_rt_program_table tests/program_table.c)
 target_link_libraries(metis_rt_program_table PRIVATE metis_rt)
+add_executable(metis_rt_rule_wire tests/rule_wire.c)
+target_link_libraries(metis_rt_rule_wire PRIVATE metis_rt)
 
 enable_testing()
 
@@ -65,6 +67,9 @@ add_test(NAME conformance
 # ABI 4: the program read back, and its program_key
 add_test(NAME program_table
   COMMAND metis_rt_program_table ${METIS_FIXTURES}/live_weights.wire)
+# a rule wire (spec 21): its members arrive, its rules are matched, masked by name, keyed
+add_test(NAME rule_wire
+  COMMAND metis_rt_rule_wire ${METIS_FIXTURES}/home.rules)
 # the live handle through the C ABI, in C
 add_test(NAME abi_smoke
   COMMAND metis_rt_abi_smoke ${METIS_FIXTURES}/live_cascade.wire

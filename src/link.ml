@@ -208,6 +208,13 @@ let lock_hiding = function
   | [] -> []
   | names -> [("hiding", Image.JL (List.map (fun n -> Image.JS n) names))]
 
+(* a manifest's `carried: rules` (spec 21 §5): the member's program is carried as its rules *)
+let carried_rules man = match List.assoc_opt "carried" man with
+  | None -> false
+  | Some (S "rules") -> true
+  | Some (S "events") -> false
+  | Some _ -> raise (Yaml_error "carried: rules or events")
+
 let manifest_s m k = match List.assoc_opt k m.m_extra with Some (S s) -> Some s | _ -> None
 
 let check_or_link ~interface_only ~wire o comp_path =
@@ -242,7 +249,7 @@ let check_or_link ~interface_only ~wire o comp_path =
   let build = match o.out with Some b -> b | None -> Filename.concat comp_dir "build" in
   let stage = let f = Filename.temp_file "metisc-link-" "" in Sys.remove f; f in
   let cap_text = Image.read_file capacity in
-  let cap_has_domain = List.exists (function Ast.DType ("domain", _) -> true | _ -> false)
+  let cap_has_domain = List.exists (function Ast.DType ("domain", _, _) -> true | _ -> false)
       (Parser.parse_file capacity).Ast.cdecls in
   let types = if cap_has_domain then None
     else Some (List.map (fun m -> m.m_name) specs0, List.map fst d.resources) in
@@ -279,7 +286,7 @@ let check_or_link ~interface_only ~wire o comp_path =
   (* L13 members and types *)
   let cap_ast = Parser.parse_file capacity in
   let cap_type n =
-    match List.find_map (function Ast.DType (t, cs) when t = n -> Some cs | _ -> None) cap_ast.Ast.cdecls with
+    match List.find_map (function Ast.DType (t, cs, _) when t = n -> Some cs | _ -> None) cap_ast.Ast.cdecls with
     | Some cs -> Some cs
     | None -> List.find_map (fun m -> List.assoc_opt n m.m_types) specs in   (* tick_types beside a role capacity *)
   (match cap_type "domain" with
@@ -421,7 +428,8 @@ let check_or_link ~interface_only ~wire o comp_path =
     Sha256.hex (m.m_key ^ "\n" ^ String.concat "\n" dirs) in
   let cached m = match last_dir, List.assoc_opt m.m_name last with
     | Some dir, Some (src, pk) when src = build_key m ->
-      let f = Filename.concat build (Filename.concat dir ("members/" ^ m.m_name ^ "/ground.wire")) in
+      let f = Filename.concat build (Filename.concat dir ("members/" ^ m.m_name ^
+                                                          (if carried_rules m.m_extra then "/rules.wire" else "/ground.wire"))) in
       let sf = Filename.concat (Filename.dirname f) "sidecar.json" in
       if Sys.file_exists f && Sys.file_exists sf then begin
         reused := m.m_name :: !reused;
@@ -484,7 +492,7 @@ let check_or_link ~interface_only ~wire o comp_path =
   let bundle_files m =
     let (wl, _) = wire_of m.m_name in
     (* the sidecar is metisc's own (ruling 6: the image is OCaml-only) *)
-    [("ground.wire", String.concat "\n" wl ^ "\n"); ("sidecar.json", side_of m.m_name)] in
+    [(Rules.file wl, String.concat "\n" wl ^ "\n"); ("sidecar.json", side_of m.m_name)] in
   let bkey m = String.sub (Image.hash (bundle_files m)) 0 12 in
   let member_j m =
     let gen = m.m_role = "direct" && not hand in
@@ -791,7 +799,7 @@ let run_package ~(bundle : manifest:string -> string -> string list -> string li
     | None -> (Image.JN, "none") in
   let rec y_j = function
     | S s -> Image.JS s | L l -> Image.JL (List.map y_j l) | M kv -> Image.JO (List.map (fun (k, v) -> (k, y_j v)) kv) in
-  let bfiles = [("ground.wire", String.concat "\n" wl ^ "\n"); ("sidecar.json", side)] in
+  let bfiles = [(Rules.file wl, String.concat "\n" wl ^ "\n"); ("sidecar.json", side)] in
   let bkey = String.sub (Image.hash bfiles) 0 12 in
   let member = Image.JO ([
       ("name", Image.JS name); ("role", Image.JS "package"); ("bundle", Image.JS ("members/" ^ name));

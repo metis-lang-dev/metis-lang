@@ -146,6 +146,7 @@ let over (sc : Catalog.clause_schema) types limit =
     sc.cs_name limit sizes
 
 let ground cat init_atoms =
+  let init_atoms = Catalog.start cat init_atoms in
   (match Catalog.typecheck cat with
    | [] -> ()
    | fs -> failwith ("catalog failed checks:\n  "
@@ -154,14 +155,16 @@ let ground cat init_atoms =
   (match Catalog.incomplete cat with
    | [] -> ()
    | fs -> raise (Catalog.Catalog_error fs));
+  (match Catalog.opened cat with
+   | [] -> ()
+   | fs -> raise (Catalog.Catalog_error fs));
+  (match Interfaces.check cat with
+   | [] -> ()
+   | fs -> raise (Catalog.Catalog_error fs));
   let horn = Horn.make
-      (List.filter_map (fun (e : Catalog.entry) ->
-           match e.e_payload with
-           | Catalog.PHorn h ->
-             Some { Horn.head = h.h_head; body = h.h_body;
-                    vars = h.h_vars }
-           | _ -> None)
-         cat.k_entries) in
+      (List.map (fun (h : Catalog.horn_clause) ->
+           { Horn.head = h.h_head; body = h.h_body; vars = h.h_vars })
+         (Catalog.static_world cat)) in
   (* events accumulate newest-first (O(1) per event) and are reversed
      once below: the order stays the normative one, without the
      O(E^2) list append (eval-perf step 1b) *)

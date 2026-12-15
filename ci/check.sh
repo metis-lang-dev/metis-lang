@@ -137,7 +137,10 @@ diag_runs() {
     "$ROOT/src/metisc" "$1" diag_rule_duplicate.llp
     "$ROOT/src/metisc" "$1" diag_extends.llp
     "$ROOT/src/metisc" "$1" diag_abstract.llp
-    "$ROOT/src/metisc" "$1" diag_closure.llp )
+    "$ROOT/src/metisc" "$1" diag_closure.llp
+    "$ROOT/src/metisc" "$1" diag_types.llp
+    "$ROOT/src/metisc" "$1" diag_types_pack.llp --base diag_types_base.llp
+    "$ROOT/src/metisc" "$1" diag_interface.llp )
 }
 diag_runs --diagnostics > "$WORK/diag.txt"
 diff -u "$ROOT/corpus/goldens/diag_goldens.txt" "$WORK/diag.txt"
@@ -786,5 +789,57 @@ grep -q "ground-budget: free_note grounds more than 1000000 events over its vari
 ( cd "$ROOT/corpus/bound" && METIS_GROUND_SCHEMA_MAX=100 timeout 30 "$ROOT/src/metisc" --wire bound.llp ) > "$WORK/bound_low.txt" 2>&1 \
   && { echo "bound: METIS_GROUND_SCHEMA_MAX=100 did not refuse bound_note"; exit 1; }
 echo "BOUND 3/3 (refused by name with sizes; the bound rule wires; the bound moves)"
+
+echo "== 31. the rule wire (spec 21): rules matched against the state = the ground events"
+# rules_check: every atom held, the matcher finds the whole event table in the normative order; then random states and
+# firings, every tier and every seeded step the same. Over programs of each shape: links and quiescence, a weight port,
+# a cyclic guard, the live fixtures, and corpus/types/home.llp, whose rooms and devices arrive at run time.
+"$CXX" -std=c++17 -O2 -I"$ROOT/runtime/include" "$ROOT/runtime/tools/rules_check.cpp" -o "$WORK/rules_check"
+n=0
+for f in $(ls "$ROOT"/corpus/*.llp "$ROOT"/corpus/narrow/*.llp "$ROOT"/corpus/bound/bound.llp \
+           "$ROOT"/corpus/types/declared.llp); do
+  ( cd "$(dirname "$f")" && "$ROOT/src/metisc" --wire "$f" ) > "$WORK/r.wire" 2>/dev/null || continue
+  ( cd "$(dirname "$f")" && "$ROOT/src/metisc" --rules "$f" ) > "$WORK/r.rules" 2>/dev/null \
+    || { echo "rules: $f has a ground wire and no rule wire"; exit 1; }
+  "$WORK/rules_check" "$WORK/r.wire" "$WORK/r.rules" --walks 100 > "$WORK/r.out" 2>&1 \
+    || { echo "rules: $f"; cat "$WORK/r.out"; exit 1; }
+  n=$((n + 1))
+done
+[ "$n" -gt 0 ] || { echo "rules: no program compared"; exit 1; }
+M="--members room=hall,study --members device=fan1 --members light=lamp1,lamp2 --members dimmer=dim1,dim2 --members heater=stove"
+"$ROOT/src/metisc" --wire "$ROOT/corpus/types/home.llp" $M > "$WORK/t.wire"
+"$ROOT/src/metisc" --rules "$ROOT/corpus/types/home.llp" > "$WORK/t.rules"
+diff -u "$ROOT/runtime/fixtures/home.rules" "$WORK/t.rules" || { echo "types: the runtime's fixture is stale"; exit 1; }
+"$WORK/rules_check" "$WORK/t.wire" "$WORK/t.rules" --walks 1000 $(echo "$M" | sed 's/--members/--member/g') \
+  > "$WORK/t.out" 2>&1 || { cat "$WORK/t.out"; exit 1; }
+# which of two like events is named: declared members first, then those that arrived, bytewise, in every type
+"$ROOT/src/metisc" --rules "$ROOT/corpus/types/tie.llp" > "$WORK/e.rules"
+"$ROOT/src/metisc" --wire "$ROOT/corpus/types/tie.llp" --members dev=zed,bea --members lamp=abe > "$WORK/e.wire"
+"$WORK/rules_check" "$WORK/e.wire" "$WORK/e.rules" --walks 50 --member dev=zed,bea --member lamp=abe \
+  > "$WORK/e.out" 2>&1 || { cat "$WORK/e.out"; exit 1; }
+"$ROOT/src/metisc" --wire "$ROOT/corpus/types/home.llp" > "$WORK/t.open" 2>&1 \
+  && { echo "types: an open type was grounded"; exit 1; }
+grep -q "type 'room' is open" "$WORK/t.open" || { cat "$WORK/t.open"; exit 1; }
+for f in "$ROOT"/corpus/types/refused/*.llp; do
+  "$ROOT/src/metisc" --rules "$f" > "$WORK/t.ref" 2>&1 && { echo "types: $f was not refused"; exit 1; }
+  grep -qF "$(sed -n '1s/^% refused: //p' "$f")" "$WORK/t.ref" || { echo "types: $f"; cat "$WORK/t.ref"; exit 1; }
+done
+# a case says who is there, for its own run: the rule wire carries neither them nor what is said of them
+"$ROOT/src/metisc" --run "$ROOT/corpus/types/case.llp" | grep -q '^Q rang(k2) 1/1$' || { echo "types: case.llp"; exit 1; }
+"$ROOT/src/metisc" --rules "$ROOT/corpus/types/case.llp" > "$WORK/c.rules"
+grep -q '^A free(T) 1$' "$WORK/c.rules" && ! grep -q 'k[12]' "$WORK/c.rules" || { cat "$WORK/c.rules"; exit 1; }
+# one desk, two agents (spec 21 §7): consent and outcome are written once over `act`, each agent puts its types under it
+( cd "$ROOT/corpus/types/concern"
+  set -- desk.llp --extension home.llp --extension bookings.llp
+  "$ROOT/src/metisc" --rules "$@" > "$WORK/d.rules"
+  "$ROOT/src/metisc" --wire "$@" --members act= --members switching=lamp_on --members unlocking=front_door \
+    --members booking=dentist,flight > "$WORK/d.wire"
+  "$ROOT/src/metisc" --rules desk.llp --extension forgot.llp > "$WORK/d.ref" 2>&1 \
+    && { echo "concern: an agent that says nothing of its acts was taken"; exit 1; }
+  grep -qF "$(sed -n '1s/^% refused: //p' forgot.llp)" "$WORK/d.ref" || { cat "$WORK/d.ref"; exit 1; } ) || exit 1
+"$WORK/rules_check" "$WORK/d.wire" "$WORK/d.rules" --walks 1000 --member switching=lamp_on --member unlocking=front_door \
+  --member booking=dentist,flight > "$WORK/d.out" 2>&1 || { cat "$WORK/d.out"; exit 1; }
+[ "$(grep -c '^R ' "$WORK/d.rules")" = 8 ] || { echo "concern: not the desk's eight rules"; exit 1; }
+echo "RULES $n programs = their ground wires; types $(ls "$ROOT"/corpus/types/refused/*.llp | wc -l) refused as written"
 
 echo "ALL GATES GREEN"

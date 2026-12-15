@@ -192,6 +192,62 @@ METIS_RT_API metis_rt_status metis_rt_fire(metis_rt* rt, int index, metis_rt_eve
 METIS_RT_API metis_rt_status metis_rt_mask_clauses(metis_rt* rt, const int* indices,
                                                    size_t n_indices);
 
+/* The same mask by rule: every clause of the rules named (an alternative head
+ * by its own name, "rule-1"). It serves both wires, and is the only mask for
+ * a rule wire, whose events have no index before they are met. */
+METIS_RT_API metis_rt_status metis_rt_mask_rules(metis_rt* rt, const char* const* names,
+                                                 size_t n_names);
+
+/* ---- a rule wire (metisc --rules, spec 21) ------------------------------
+ * metis_rt_load takes one as it takes a ground wire, with canon NULL. The
+ * rules are matched against the state, so the program's event table holds the
+ * events met so far and grows: n_events and event_at count those, an event
+ * keeps its index until the next load, and canon is -1. A host that needs the
+ * whole program asks the rules, not this table. */
+
+/* *matched = 1 for a rule wire, 0 for a ground one */
+METIS_RT_API metis_rt_status metis_rt_matched(metis_rt* rt, int* matched);
+
+/* a rule as the program writes it; the texts are the handle's, to its next call */
+typedef struct {
+    const char* name;
+    int kind;                         /* METIS_RT_CLAUSE | METIS_RT_LINK */
+    int stage, post;                  /* post: a link's destination, -1 for a clause */
+    double weight;
+    const char* const* vars;          /* its variables, and the type of each */
+    const char* const* types;
+    size_t n_vars;
+    const char* const* consume;       /* its atoms: "in_room(X,R)" */
+    const char* const* produce;
+    const char* const* persist;
+    const char* const* guards;        /* the static ones */
+    size_t n_consume, n_produce, n_persist, n_guards;
+} metis_rt_rule_def;
+
+/* the rules of a rule wire, in the program's order; a ground wire has 0 */
+METIS_RT_API metis_rt_status metis_rt_n_rules(metis_rt* rt, size_t* n);
+METIS_RT_API metis_rt_status metis_rt_rule_at(metis_rt* rt, size_t i, metis_rt_rule_def* def);
+
+/* The names of a rule's events that agree with the values given its variables,
+ * whatever the state holds now, sorted; at most `limit` (0: all). It serves
+ * both wires: what a host once read off the whole event table ("is there an
+ * admission of this act for this role") it asks here. A variable the rule does
+ * not have is METIS_RT_EARG for a rule wire, and agrees with nothing in a
+ * ground one. */
+METIS_RT_API metis_rt_status metis_rt_instances(metis_rt* rt, const char* rule,
+                                                const char* const* vars, const char* const* values,
+                                                size_t n, size_t limit,
+                                                const char* const** names, size_t* n_names);
+
+/* A member arrives in an open type ("type room open."): atoms over it may be
+ * held from now on; metis_rt_do refuses one over a name nobody declared
+ * (METIS_RT_EARG, the text says which type). Declared again alike: no change.
+ * The members are part of the snapshot and of the program key. */
+METIS_RT_API metis_rt_status metis_rt_member(metis_rt* rt, const char* type, const char* name);
+
+/* and leaves: refused while the state holds an atom over it */
+METIS_RT_API metis_rt_status metis_rt_member_leave(metis_rt* rt, const char* name);
+
 /* K2: the firing tier, (wire index, weight) in the normative order. Fills
  * up to cap entries; *n = the tier's size (a size query with cap 0). */
 METIS_RT_API metis_rt_status metis_rt_enabled(metis_rt* rt, int* index, double* weight,
@@ -315,7 +371,8 @@ METIS_RT_API metis_rt_status metis_rt_init(metis_rt* rt, const metis_rt_atom_cou
 METIS_RT_API metis_rt_status metis_rt_ports(metis_rt* rt, const char* kind,
                                             const char* const** names, size_t* n);
 
-/* metispy's program_key of this program grounded at (stage, counts): 64
+/* A rule wire's key is over its rules (spec 21 §6), never equal to a ground
+ * wire's. metispy's program_key of this program grounded at (stage, counts): 64
  * hex digits and a NUL in key. The canonical body is hashed once per load
  * and only its digest kept. stage NULL: the program's initial stage; counts
  * NULL: its I record (so both NULL is the bundle key, the sidecar's). */

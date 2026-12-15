@@ -1,0 +1,16 @@
+% corpus/diag (gate 11): a constant under an interface's type that has no row of its predicate (spec 21 §4).
+catalog diag_interface 1.
+layers (dyn).
+stages (act).
+type act open.
+type errand < act {post shop}.
+type risk {light grave}.
+bwd risks(act, risk).
+risks(post, light).
+interface deeds (act) : risks.
+namespace w produce (dyn).
+pred asked(act) : w.
+stage act {
+  %% a light act is dropped
+  drop [dyn] : asked(X) * risks(X, light) -o ().
+}

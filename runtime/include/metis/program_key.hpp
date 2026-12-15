@@ -95,10 +95,16 @@ inline Sha256 body_digest(const Program& p, const Interner& atoms) {
     return h;
 }
 
+// A rule program's body (spec 21) is its wire but for the I and S records,
+// from N on: the loader hashes it as it reads. Such a key never equals a ground one, and
+// the members that have arrived are part of the state, so of the tail.
+
 // program_key at (stage, counts): the body's digest resumed with the tail
 inline std::string program_key(const Sha256& body, const std::string& stage,
-                               const std::map<std::string, int>& counts) {
+                               const std::map<std::string, int>& counts,
+                               const std::vector<std::pair<std::string, std::string>>& members = {}) {
     Sha256 h = body;
+    for (const auto& [type, name] : members) canonical::line(h, "member " + type + " " + name);
     canonical::line(h, "init-stage " + stage);
     std::vector<std::string> lines;
     for (const auto& [a, n] : counts)

@@ -1,0 +1,13 @@
+% refused: r: var X typed both a and b
+catalog unrelated 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type a {x}.
+type b {y}.
+pred p(a) : w.
+pred q(b) : w.
+stage act {
+  %% two unrelated types
+  r [dyn] : p(X) * q(X) -o p(X).
+}

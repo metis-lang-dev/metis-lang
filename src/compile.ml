@@ -27,7 +27,7 @@ let set_assoc k v l =
   else l @ [(k, v)]
 
 (* ordered insertion: first occurrence wins; conflict -> finding *)
-let infer_vars ?emit ?(conflict_code = "var-type-conflict") name atoms
+let infer_vars ?emit ?(conflict_code = "var-type-conflict") ?(under = ( = )) name atoms
     sigs findings =
   let vars = ref [] in
   List.iter (fun (a : atom) ->
@@ -49,15 +49,17 @@ let infer_vars ?emit ?(conflict_code = "var-type-conflict") name atoms
               | TVar v ->
                 (match List.assoc_opt v !vars with
                  | None -> vars := !vars @ [(v, ty)]
-                 | Some ty0 when ty0 <> ty ->
+                 | Some ty0 when under ty0 ty -> ()
+                 | Some ty0 when under ty ty0 ->    (* the narrower type, in its place *)
+                   vars := List.map (fun (w, t) -> (w, if w = v then ty else t)) !vars
+                 | Some ty0 ->
                    let text = Printf.sprintf
                        "%s: var %s typed both %s and %s" name v ty0 ty in
                    (match emit with
                     | Some e -> e conflict_code text
                                   [ ("var", v); ("type1", ty0);
                                     ("type2", ty) ]
-                    | None -> findings := text :: !findings)
-                 | Some _ -> ()))
+                    | None -> findings := text :: !findings)))
             a.terms sig_)
     atoms;
   !vars
@@ -314,8 +316,8 @@ let source_of decls layers (l : Ast.loc) decl doc line (atoms : atom list) =
       List.iter (fun ty ->
           if not (List.mem ty !seen_ty) then
             match List.find_opt (function
-                | DType (n, _) -> n = ty | _ -> false) decls with
-            | Some (DType (_, cs)) ->
+                | DType (n, _, _) -> n = ty | _ -> false) decls with
+            | Some (DType (_, cs, _)) ->
               seen_ty := !seen_ty @ [ ty ];
               ctx := !ctx @ [ Printf.sprintf "type %s: %d constants" ty
                                 (List.length cs) ]
@@ -344,8 +346,8 @@ let decl_source decls layers (l : Ast.loc) decl d =
      List.iter (fun ty ->
          if not (List.mem ty !seen) then
            match List.find_opt (function
-               | DType (n, _) -> n = ty | _ -> false) decls with
-           | Some (DType (_, cs)) ->
+               | DType (n, _, _) -> n = ty | _ -> false) decls with
+           | Some (DType (_, cs, _)) ->
              seen := !seen @ [ ty ];
              ctx := !ctx @ [ Printf.sprintf "type %s: %d constants" ty
                                (List.length cs) ]
@@ -483,7 +485,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
      fail_now [ text ]
    | _ -> ());
   let (base_sigs, inherited_bwd, base_layers, base_stages,
-       base_preds, base_types) =
+       base_preds, base_types, base_tree) =
     match base with
     | Some ((bcat : Catalog.t), (bsrc : Ast.catalog)) ->
       (List.filter_map (function
@@ -492,8 +494,8 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
            | _ -> None)
           bsrc.cdecls,
        bcat.k_bwd, bcat.k_layers, bcat.k_stages, bcat.k_preds,
-       bcat.k_types)
-    | None -> ([], [], [], [], [], []) in
+       bcat.k_types, bcat.k_tree)
+    | None -> ([], [], [], [], [], [], []) in
   (* the base's types: every name it declares (abstract ones included)
      resolves a signature; only the defined ones carry members to check
      a constant against *)
@@ -524,7 +526,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
       let kn = match d with
         | DPred (n, _, _) -> Some ("pred", n)
         | DBwd (n, _) -> Some ("bwd", n)
-        | DType (n, _) -> Some ("type", n)
+        | DType (n, _, _) -> Some ("type", n)
         | DNamespace (n, _, _) -> Some ("namespace", n)
         | DPort { pname; _ } -> Some ("port", pname)
         | _ -> None in
@@ -548,12 +550,14 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
     decl_locs;
 
   (* sweep 1: vocabulary, ports (decl order) *)
-  let types = ref [] and namespaces = ref [] in
+  let types = ref [] and tree = ref base_tree and namespaces = ref [] in
   let preds = ref [] and sigs = ref base_sigs and bwd = ref [] in
   let p_weights = ref [] and p_reads = ref [] in
   let p_guards = ref [] and p_inputs = ref [] and p_outputs = ref [] in
   List.iter (fun d -> match d with
-      | DType (n, cs) -> types := !types @ [(n, cs)]
+      | DType (n, cs, k) ->
+        types := !types @ [(n, cs)];
+        tree := set_assoc n (k.parent, k.opened, cs) !tree
       | DNamespace (n, prod, cons) ->
         let cons = match cons with Some c -> c | None -> prod in
         namespaces := !namespaces @ [(n, (prod, cons))]
@@ -627,7 +631,50 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
            (String.sub line 0 (String.length line - 1)))
         [ ("type", t) ])
     !abstract;
-  let is_bwd p = List.mem p !bwd || List.mem p inherited_bwd in
+  (* the type tree (spec 21): every parent declared, no type below itself;
+     then a type's constants are its own and its subtypes' *)
+  List.iter (fun (d, l) -> match d with
+      | DType (n, _, { parent = Some p; _ }) ->
+        let rec above seen t = match List.assoc_opt t !tree with
+          | Some (Some q, _, _) -> List.mem q seen || above (q :: seen) q
+          | _ -> false in
+        let bad = if not (declared p) then Some "which is not a type"
+          else if above [ n ] n then Some "which is under it" else None in
+        Option.iter (fun why ->
+            tree := List.map (fun (t, (q, o, cs)) -> (t, ((if t = n then None else q), o, cs))) !tree;
+            emitter (decl_source vocab lay l ("type/" ^ n) d) "type-parent"
+              (Printf.sprintf "type '%s' is put under '%s', %s" n p why)
+              [ ("type", n); ("parent", p) ]) bad
+      | _ -> ()) decl_locs;
+  let tree = !tree in
+  types := List.map (fun (t, _) -> (t, Catalog.members tree t)) !types;
+  let base_types = List.map (fun (t, cs) ->
+      (t, if List.exists (fun (_, (p, _, _)) -> p = Some t) tree then Catalog.members tree t else cs))
+      base_types in
+  let infer_vars = infer_vars ~under:(Catalog.under tree) in
+  (* `X : t` is a static atom of one argument, typed t *)
+  sigs := !sigs @ List.map (fun t -> (":" ^ t, [ t ]))
+      (List.sort_uniq compare (List.map fst !types @ base_names @ List.map fst !abstract));
+  (* an interface names a type, and static predicates that take its members *)
+  let interfaces = List.filter_map (fun (d, l) -> match d with
+      | DInterface (n, t, ps) ->
+        let say = emitter (decl_source vocab lay l ("interface/" ^ n) d) in
+        if not (declared t) then begin
+          say "type-unknown" (Printf.sprintf "interface %s: '%s' is not a type" n t)
+            [ ("pred", "interface " ^ n); ("type", t) ]; None
+        end else begin
+          let ok = List.filter (fun p ->
+              let fits = (List.mem p !bwd || List.mem p inherited_bwd)
+                         && Catalog.position tree t (Option.value ~default:[] (List.assoc_opt p !sigs)) <> None in
+              if not fits then
+                say "interface-member"
+                  (Printf.sprintf "interface %s: '%s' is no static predicate over %s" n p t)
+                  [ ("interface", n); ("pred", p); ("type", t) ];
+              fits) ps in
+          Some (n, t, ok)
+        end
+      | _ -> None) decl_locs in
+  let is_bwd p = List.mem p !bwd || List.mem p inherited_bwd || is_type_atom p in
   let known_pred p =
     List.mem_assoc p !preds || List.mem_assoc p base_preds in
 
@@ -702,7 +749,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
   let clauses = ref [] in
   let p_weight_refs = ref [] in
   let horn_layer =
-    match cat.clayers with l :: _ -> l | [] -> "horn" in
+    match cat.clayers, base_layers with l :: _, _ | [], l :: _ -> l | [], [] -> "horn" in
   (* newest-first, reversed once into k_entries (O(1) per clause) *)
   let add_horn ?(src = Diag.no_src) payload =
     horn_entries :=
@@ -714,6 +761,40 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                        else hp ^ "(" ^ String.concat "," ha ^ ")"));
          e_layer = horn_layer; e_comment = "Horn clause.";
          e_payload = Catalog.PHorn payload; e_src = src } :: !horn_entries in
+  (* an `X : t` premise names a declared type *)
+  let type_atoms emit atoms =
+    List.iter (fun (a : atom) ->
+        if is_type_atom a.pred && not (List.mem_assoc a.pred !sigs) then
+          let t = String.sub a.pred 1 (String.length a.pred - 1) in
+          emit "type-unknown" (Printf.sprintf "%s: '%s' is not a type" (atom_str a) t)
+            [ ("pred", atom_str a); ("type", t) ]) atoms in
+  (* a static clause's variable takes the narrowest type of its positions;
+     the solver knows no types, so where another position is wider the clause
+     says it: `X : t` *)
+  let narrowed head body =
+    let atoms = head :: body in
+    List.concat_map (fun (v, ty) ->
+        let wider = List.exists (fun (a : atom) -> match List.assoc_opt a.pred !sigs with
+            | Some s when List.length s = List.length a.terms ->
+              List.exists2 (fun t sty -> t = TVar v && sty <> ty) a.terms s
+            | _ -> false) atoms in
+        let said = List.exists (fun (a : atom) -> a.pred = ":" ^ ty && a.terms = [ TVar v ]) body in
+        if wider && not said then [ (":" ^ ty, [ v ]) ] else [])
+      (infer_vars ~emit:(fun _ _ _ -> ()) "" atoms !sigs findings) in
+  (* a static row knows a run-time member by its type only: a head that holds
+     one variable at two open positions would say two members are the same *)
+  let same_member emit (h : atom) =
+    match List.assoc_opt h.pred !sigs with
+    | Some s when List.length s = List.length h.terms ->
+      let open_vars = List.filter_map (fun (t, ty) -> match t with
+          | TVar v when Catalog.is_open tree ty -> Some (v, ty) | _ -> None)
+          (List.combine h.terms s) in
+      List.iteri (fun i (v, ty) ->
+          if List.exists (fun (w, _) -> w = v) (List.filteri (fun j _ -> j < i) open_vars) then
+            emit "static-same-member"
+              (Printf.sprintf "%s: %s stands twice where members arrive at run time" (atom_str h) v)
+              [ ("var", v); ("type", ty) ]) open_vars
+    | _ -> () in
   List.iter2 (fun d dloc -> match d with
       | DFact a ->
         let fsrc = src_of dloc ("fact/" ^ a.pred) "" (decl_line d) [a] in
@@ -738,8 +819,9 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
           let vs = List.sort_uniq compare
               (List.filter_map (function
                    | TVar v -> Some v | TConst _ -> None) a.terms) in
+          same_member emit a;
           add_horn ~src:fsrc
-            { h_head = pattern a; h_body = []; h_vars = vs }
+            { h_head = pattern a; h_body = narrowed a []; h_vars = vs }
         end
       | DHorn (h, body) ->
         let hsrc = src_of dloc ("horn/" ^ h.pred) "" (decl_line d)
@@ -751,8 +833,10 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                  List.filter_map (function
                      | TVar v -> Some v | TConst _ -> None) a.terms)
                (h :: body)) in
+        type_atoms (emitter hsrc) (h :: body);
+        same_member (emitter hsrc) h;
         add_horn ~src:hsrc
-          { h_head = pattern h; h_body = List.map pattern body;
+          { h_head = pattern h; h_body = List.map pattern body @ narrowed h body;
             h_vars = vs }
       | DStage s ->
         List.iter (fun (r : rule) ->
@@ -783,7 +867,9 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
             (* range restriction: a right-side variable no left-side atom
                binds would be drawn over its whole type by the grounder
                (policy-tuning step 1: a brain's rule OOM-killed at 6G) *)
+            type_atoms emit atoms;
             let bound = List.concat_map (fun (a : atom) ->
+                if is_type_atom a.pred then [] else    (* a type binds nothing, as <> *)
                 List.filter_map (function
                     | TVar v -> Some v | TConst _ -> None) a.terms)
                 body_atoms in
@@ -832,6 +918,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
             and guards = ref [] in
             List.iter (function
                 | BDistinct _ -> ()
+                | BAtom a when is_type_atom a.pred -> ()  (* spent on the variable's type *)
                 | BAtom a ->
                   if is_bwd a.pred then
                     guards := !guards @ [pattern a]
@@ -919,7 +1006,8 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
               guards := !guards @ [pattern a]
             else if a.persist then persist := !persist @ [pattern a]
             else consume := !consume @ [pattern a])
-          l.lpre_atoms;
+          (List.filter (fun (a : atom) -> not (is_type_atom a.pred)) l.lpre_atoms);
+        type_atoms emit atoms;
         emit_guard_cycle emit l.lname
           (List.filter (fun (a : atom) -> is_bwd a.pred) l.lpre_atoms);
         List.iter (fun (a : atom) ->
@@ -1024,18 +1112,23 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
   let kcat = { Catalog.k_name = cat.cname; k_version = cat.cversion;
                k_layers = layers; k_stages = stages;
                k_types = !types @ List.map (fun (t, _) -> (t, [])) !abstract;
+               k_tree = List.filter (fun (t, _) -> List.mem_assoc t !types) tree
+                        @ List.map (fun (t, _) -> (t, (None, false, []))) !abstract;
                k_namespaces = !namespaces;
                k_preds = !preds; k_bwd = !bwd;
+               k_sigs = List.filter (fun (n, _) -> List.mem_assoc n !preds || List.mem n !bwd) !sigs;
                k_entries = !entries @ List.rev !horn_entries;
                k_abstract = List.map fst !abstract;
                k_families = List.map (fun (n, ms, _, _) -> (n, ms)) families;
                k_invariants = List.map (fun (n, ms, t, _, _) -> (n, ms, t)) invariants;
+               k_interfaces = interfaces;
                k_srcs = List.filter_map (fun (d, l) ->
                    let key = match d with
                      | DPred (n, _, _) -> Some ("pred/" ^ n)
                      | DBwd (n, _) -> Some ("bwd/" ^ n)
                      | DNamespace (n, _, _) -> Some ("namespace/" ^ n)
-                     | DType (n, _) -> Some ("type/" ^ n)
+                     | DType (n, _, _) -> Some ("type/" ^ n)
+                     | DInterface (n, _, _) -> Some ("interface/" ^ n)
                      | _ -> None in
                    Option.map (fun k ->
                        (k, decl_source vocab

@@ -35,9 +35,17 @@ type link_d = {
 
 type port_kind = Weight | Guard | Input | Output
 
+(* a type's place (spec 21): the type it is under, and whether members may
+   arrive at run time (`type lamp < device {l1} open.`) *)
+type kind = { parent : string option; opened : bool }
+
+(* `X : lamp`, a premise on the variable's type, is an atom of this
+   reserved static predicate: ":lamp"(X) *)
+val is_type_atom : string -> bool
+
 type decl =
   | DInclude of string * string list
-  | DType of string * string list
+  | DType of string * string list * kind
   | DTypes of string list      (* `types (a b).`: abstract type names (spec 12) *)
   | DNamespace of string * string list * string list option
   | DPred of string * string list * string
@@ -53,6 +61,8 @@ type decl =
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
   | DInvariant of string * string list * int
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
+  | DInterface of string * string * string list
+      (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
 
 type catalog = {
   cname : string; cversion : int;

@@ -50,13 +50,9 @@ let ground_reads (ports : Compile.ports) factor args horn =
 
 let horn_db (cat : Catalog.t) =
   Horn.make
-    (List.filter_map (fun (e : Catalog.entry) ->
-         match e.e_payload with
-         | Catalog.PHorn h ->
-           Some { Horn.head = h.h_head; body = h.h_body;
-                  vars = h.h_vars }
-         | _ -> None)
-       cat.k_entries)
+    (List.map (fun (h : Catalog.horn_clause) ->
+         { Horn.head = h.h_head; body = h.h_body; vars = h.h_vars })
+       (Catalog.static_world cat))
 
 let base_name ev_name =
   match String.index_opt ev_name '[' with

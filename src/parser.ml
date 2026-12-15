@@ -99,6 +99,11 @@ let term p = match next p with
   | _ -> fail "%s: expected term" (where p)
 
 let atom p =
+  match peek p, peek ~k:1 p with
+  | Some (Ident v), Some (Punct ':') when is_upper v ->
+    ignore (next p); ignore (next p);
+    { pred = ":" ^ expect_ident p; terms = [ TVar v ]; persist = false }
+  | _ ->
   let persist = (peek p = Some (Punct '$')) in
   if persist then ignore (next p);
   let name = expect_ident p in
@@ -355,8 +360,12 @@ let parse ?(file = "") text =
          punct p '.'; add (DTypes names)
        | "type" -> named ();
          let tname = expect_ident p in
-         let consts = type_consts p in
-         punct p '.'; add (DType (tname, consts))
+         let parent = if peek p = Some (Punct '<') then begin
+             ignore (next p); Some (expect_ident p) end else None in
+         let consts = if peek p = Some (Ident "open") then [] else type_consts p in
+         let opened = peek p = Some (Ident "open") in
+         if opened then ignore (next p);
+         punct p '.'; add (DType (tname, consts, { parent; opened }))
        | "namespace" -> named ();
          let nname = expect_ident p in
          expect_kw p "produce";
@@ -396,6 +405,20 @@ let parse ?(file = "") text =
              fail "invariant %s: the sum is a whole number of tokens, got '%s'" cname total;
            punct p '.'; add (DInvariant (cname, members, int_of_string total))
          end
+       | "interface"
+         when (match peek ~k:1 p with Some (Ident _) -> true | _ -> false)
+              && peek ~k:2 p = Some (Punct '(') ->
+         named ();
+         let iname = expect_ident p in
+         punct p '(';
+         let ty = expect_ident p in
+         punct p ')'; punct p ':';
+         let rec preds acc = match peek p with
+           | Some (Ident _) -> preds (expect_ident p :: acc)
+           | _ -> List.rev acc in
+         let ps = preds [] in
+         if ps = [] then fail "interface %s: no predicate" iname;
+         punct p '.'; add (DInterface (iname, ty, ps))
        | "weight" | "guard" | "input" | "output" -> named ();
          let pkind = match v with
            | "weight" -> Weight | "guard" -> Guard

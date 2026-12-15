@@ -1,0 +1,15 @@
+% what the concerns speak of: acts, who asks for them, whose they are (spec 21 §4, §7)
+catalog vocabulary 1.
+layers (dyn ext).
+stages (desk ends).
+types (person).
+type act open.
+type risk {light grave}.
+type ending {kept refused failed}.
+% what an agent says of each kind of act it brings
+bwd risks(act, risk).
+interface deeds (act) : risks.
+namespace desk produce (dyn).
+% what one concern leaves for the next
+pred cleared(act) : desk.
+pred ended(act, ending) : desk.

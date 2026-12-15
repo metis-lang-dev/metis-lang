@@ -1,0 +1,11 @@
+% the director's desk: two concerns, no agent named
+catalog desk 1.
+layers (dyn ext).
+stages (desk ends).
+type person {ann ben}.
+include "consent.llp".
+include "outcome.llp".
+%% the desk is clear
+qui to_ends [dyn] : desk -o ends.
+%% and the next request is heard
+qui to_desk [dyn] : ends -o desk.

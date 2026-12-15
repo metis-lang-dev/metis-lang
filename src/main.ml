@@ -9,6 +9,7 @@ type case = {
   mutable c_llp : string;
   mutable c_pack : string option;
   mutable c_init : (string * int) list;
+  mutable c_members : (string * string list) list;   (* who is there, of the open types (spec 21 §3) *)
   mutable c_steps : int;
   mutable c_seeds : int;
   mutable c_unknowns : string list;
@@ -19,7 +20,7 @@ type case = {
                                                   evaluate, expect, level *)
 
 let fresh () = { c_name = ""; c_llp = ""; c_pack = None;
-                 c_init = []; c_steps = 0; c_seeds = 0;
+                 c_init = []; c_members = []; c_steps = 0; c_seeds = 0;
                  c_unknowns = []; c_queries = []; c_liks = [];
                  c_interactive = []; c_instrument = [] }
 
@@ -46,11 +47,16 @@ let compile_warn ?base ast =
   List.iter (fun w -> prerr_endline ("warning: " ^ w)) (Compile.warnings ());
   r
 
+(* the program over the members the case states *)
+let peopled c cat =
+  if c.c_members = [] then cat else Catalog.with_members cat c.c_members
+
 let build dir c =
   let base_ast = parse_llp dir c.c_llp in
   match c.c_pack with
   | None ->
     let (cat, ports) = compile_warn base_ast in
+    let cat = peopled c cat in
     (cat, ports, Ground.ground cat c.c_init)
   | Some pp ->
     (* the pack path: compile base, compile pack against it, admit
@@ -61,7 +67,7 @@ let build dir c =
     let pack_ast = parse_llp dir pp in
     let (pcat, _) =
       compile_warn ~base:(bcat, base_ast) pack_ast in
-    let merged = Catalog.admit bcat pcat in
+    let merged = peopled c (Catalog.admit bcat pcat) in
     (merged, bports, Ground.ground merged c.c_init)
 
 let run_case dir c =
@@ -154,6 +160,7 @@ let case_line c = function
                  then List.map (fun (x, m) -> (x, if x = a then n else m))
                      c.c_init
                  else c.c_init @ [(a, n)]); true
+  | "member" :: t :: names when names <> [] -> c.c_members <- c.c_members @ [ (t, names) ]; true
   | ["steps"; n] -> c.c_steps <- int_of_string n; true
   | ["seeds"; n] -> c.c_seeds <- int_of_string n; true
   | ["unknown"; a] -> c.c_unknowns <- c.c_unknowns @ [a]; true
@@ -276,18 +283,19 @@ let diagnostics_file ?base ?manifest ~json path =
      failure (main prints it, exit 1), as metispy's raises *)
   let load p = try (if base = None then Iface.with_levels ?manifest (load p) else load p) with
     | Compile.Lang_error _ as e when Compile.diagnostics () = [] -> raise (Failed e) in
+  let would cat = if Catalog.incomplete cat = [] then ignore (Interfaces.check cat) in
   (try
      match based with
      | None ->
        (* a unit that compiles adds what grounding it would refuse
           (type-incomplete, spec 12) *)
        let (cat, _) = Compile.compile (load path) in
-       ignore (Catalog.incomplete cat)
+       would cat
      | Some (bcat, bast) ->
        (* compile the pack against the base, then admit — admission
           diagnostics join *)
        let (pcat, _) = Compile.compile ~base:(bcat, bast) (load path) in
-       ignore (Catalog.incomplete (Catalog.admit bcat pcat))
+       would (Catalog.admit bcat pcat)
    with
    | Failed e -> raise e
    | Compile.Lang_error _ | Catalog.Catalog_error _ -> ());
@@ -450,7 +458,7 @@ let evaluate_file path ~brute ~cost =
           then (try Iface.with_levels ?manifest src with Compile.Lang_error _ -> src) else src in
         let (cat, ports) = compile_warn src in
         let prog = Ground.ground cat init in
-        match Evaluate.run src cat ports prog ~init dirs ~brute with
+        match Evaluate.run src cat ports prog ~init:prog.Ground.init dirs ~brute with
         | r ->
           List.iter print_endline r.Evaluate.lines;
           if cost then List.iter prerr_endline r.Evaluate.costs;
@@ -471,7 +479,15 @@ let rec evaluate_args path brute cost = function
    program compiled with its includes, every extension compiled against
    the world so far and admitted over it, the ports merged (metispy
    served_doc), grounded on the program's #init, S its #steps; stdout *)
-let wire_file ?manifest program extensions =
+(* what a rule wire carries of the case's start: nothing about the members the case states, who are the case's *)
+let carried_init c =
+  let case's = List.concat_map snd c.c_members in
+  List.filter (fun (a, _) -> match String.index_opt a '(' with
+      | None -> true
+      | Some i -> not (List.exists (fun x -> List.mem x case's)
+                         (String.split_on_char ',' (String.sub a (i + 1) (String.length a - i - 2))))) c.c_init
+
+let wire_file ?manifest ?(rules = false) ?members program extensions =
   let c = embedded_case program in
   let load p = Compile.resolve_includes (Parser.parse_file p)
       (Filename.dirname p) in
@@ -484,23 +500,37 @@ let wire_file ?manifest program extensions =
        { bast with Ast.cdecls = bast.Ast.cdecls @ east.Ast.cdecls;
                    cdecl_locs = bast.Ast.cdecl_locs @ east.Ast.cdecl_locs }))
       (cat, ports, past) extensions in
-  let prog = Ground.ground cat c.c_init in
-  List.iter print_endline (Wire.artifact_lines cat ports prog c.c_steps)
+  let cat = match members with
+    | Some m -> Catalog.with_members cat m
+    | None -> if rules then cat else peopled c cat in
+  List.iter print_endline
+    (if rules then Rules.lines cat ports (carried_init c) c.c_steps
+     else Wire.artifact_lines cat ports (Ground.ground cat c.c_init) c.c_steps)
 
 (* the case's #query atoms in source order, each once (c_queries is built by prepending) *)
 let source_queries c =
   List.fold_left (fun acc q -> if List.mem q acc then acc else acc @ [q]) [] (List.rev c.c_queries)
 
-(* spec/17: a member's wire and program key, for the link (--wire's compile, the program alone) *)
-let member_wire ~manifest program =
-  let c = embedded_case program in
-  let ast = Iface.load_program ~manifest program in
-  let (cat, ports) = compile_warn ast in
-  let prog = Ground.ground cat c.c_init in
-  (Wire.artifact_lines cat ports prog c.c_steps, Nets.program_key prog,
-   Sidecar.emit ~program ~extensions:[] ~cat ~prog ~init:c.c_init ~steps:c.c_steps ~queries:(source_queries c))
+(* spec/17: a member's wire, program key and sidecar, for the link: the program as its manifest has it carried, by its
+   events or by its rules (spec 21 §5) *)
+let bundle ~manifest ~extensions ~cat ~ports c program =
+  let queries = source_queries c in
+  let start = Catalog.start cat c.c_init in
+  if manifest <> "" && Link.carried_rules (Iface.read_yaml_block manifest) then begin
+    let start = Catalog.start cat (carried_init c) in
+    let lines = Rules.lines cat ports (carried_init c) c.c_steps in
+    let key = Rules.key lines ~stage:(List.hd cat.Catalog.k_stages) start in
+    (lines, key, Sidecar.emit_rules ~program ~extensions ~cat ~key ~init:start ~steps:c.c_steps ~queries)
+  end else
+    let prog = Ground.ground cat c.c_init in
+    (Wire.artifact_lines cat ports prog c.c_steps, Nets.program_key prog,
+     Sidecar.emit ~program ~extensions ~cat ~prog ~init:start ~steps:c.c_steps ~queries)
 
-(* a served file and its extensions: the wire lines, the program key, the sidecar (the link's one-member image) *)
+let member_wire ~manifest program =
+  let (cat, ports) = compile_warn (Iface.load_program ~manifest program) in
+  bundle ~manifest ~extensions:[] ~cat ~ports (embedded_case program) program
+
+(* a served file and its extensions (the link's one-member image) *)
 let package_bundle ~manifest program extensions =
   let c = embedded_case program in
   let load p = Compile.resolve_includes (Parser.parse_file p) (Filename.dirname p) in
@@ -513,9 +543,7 @@ let package_bundle ~manifest program extensions =
        { bast with Ast.cdecls = bast.Ast.cdecls @ east.Ast.cdecls;
                    cdecl_locs = bast.Ast.cdecl_locs @ east.Ast.cdecl_locs }))
       (cat, ports, past) extensions in
-  let prog = Ground.ground cat c.c_init in
-  (Wire.artifact_lines cat ports prog c.c_steps, Nets.program_key prog,
-   Sidecar.emit ~program ~extensions ~cat ~prog ~init:c.c_init ~steps:c.c_steps ~queries:(source_queries c))
+  bundle ~manifest ~extensions ~cat ~ports c program
 
 let rec link_args ?serve ?(exts = []) comp (o : Link.opts) = function
   | [] when Sys.is_directory comp && not (Sys.file_exists (Filename.concat comp "composition.yaml")) ->
@@ -552,8 +580,9 @@ let sidecar_file ?manifest program extensions =
        { bast with Ast.cdecls = bast.Ast.cdecls @ east.Ast.cdecls;
                    cdecl_locs = bast.Ast.cdecl_locs @ east.Ast.cdecl_locs }))
       (cat, past) extensions in
+  let cat = peopled c cat in
   let prog = Ground.ground cat c.c_init in
-  print_string (Sidecar.emit ~program ~extensions ~cat ~prog ~init:c.c_init ~steps:c.c_steps ~queries:(source_queries c))
+  print_string (Sidecar.emit ~program ~extensions ~cat ~prog ~init:(Catalog.start cat c.c_init) ~steps:c.c_steps ~queries:(source_queries c))
 
 (* --manifest DOMAIN.YAML: the package's manifest, its levels' generated declarations with the program's
    (spec/16 amendment 1) *)
@@ -563,15 +592,26 @@ let rec sidecar_args ?manifest program exts = function
   | "--manifest" :: m :: rest -> sidecar_args ~manifest:m program exts rest
   | a :: _ -> failwith ("--sidecar: unknown argument " ^ a)
 
-let rec wire_args ?manifest program exts = function
-  | [] -> wire_file ?manifest program (List.rev exts)
-  | "--extension" :: e :: rest -> wire_args ?manifest program (e :: exts) rest
-  | "--manifest" :: m :: rest -> wire_args ~manifest:m program exts rest
+(* --members TYPE=a,b: an open type's members, for a wire that must hold them all (spec 21) *)
+let members_arg s = match String.index_opt s '=' with
+  | Some i -> (String.sub s 0 i, List.filter (( <> ) "")
+                 (String.split_on_char ',' (String.sub s (i + 1) (String.length s - i - 1))))
+  | None -> failwith ("--members: want TYPE=a,b, got " ^ s)
+
+let rec wire_args ?manifest ?rules ?members program exts = function
+  | [] -> wire_file ?manifest ?rules ?members program (List.rev exts)
+  | "--extension" :: e :: rest -> wire_args ?manifest ?rules ?members program (e :: exts) rest
+  | "--manifest" :: m :: rest -> wire_args ~manifest:m ?rules ?members program exts rest
+  | "--members" :: m :: rest ->
+    wire_args ?manifest ?rules ~members:(Option.value ~default:[] members @ [ members_arg m ])
+      program exts rest
   | a :: _ -> failwith ("--wire: unknown argument " ^ a)
 
 let () =
   (try match Array.to_list Sys.argv with
   | _ :: "--wire" :: program :: rest -> wire_args program [] rest
+  (* spec 21: the rules as written, for the matching runtime *)
+  | _ :: "--rules" :: program :: rest -> wire_args ~rules:true program [] rest
   | [_; "--levels"; manifest] ->
     (* spec/16 amendment 1: the declarations the manifest's levels: block generates for its program, one per line
        (the parity golden: metispy's catalog.level_decls prints the same) *)

@@ -1,0 +1,12 @@
+% corpus/diag (gate 11): a pack may put a type under an open one, not under a closed one (spec 21).
+catalog diag_types_pack 1.
+extends diag_types_base.
+provenance hand "corpus" "2026-12-15".
+type attic < room open.
+type neon < lamp {n1}.
+namespace p produce (ext).
+pred dusty(attic) : p.
+stage act {
+  %% stays dusty
+  dust [ext] : dusty(A) -o dusty(A).
+}

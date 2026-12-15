@@ -99,7 +99,7 @@ let scan f =
            s_text = (match c.cprov with Some ("text", t, _) -> Some t | _ -> None);
            s_extends = c.cextends;
            s_includes = List.filter_map (function DInclude (i, _) -> Some (norm (Filename.concat dir i)) | _ -> None) c.cdecls;
-           s_types = List.filter_map (function DType (t, _) -> Some t | _ -> None) c.cdecls }
+           s_types = List.filter_map (function DType (t, _, _) -> Some t | _ -> None) c.cdecls }
 
 (* a card's error: a diagnostic code (ruled), the compiler's when it has one *)
 let error_code e =
@@ -163,6 +163,47 @@ let script_json (name, relation, text, clauses, preds) extra_missing =
    concat_map (OCaml < 5.1) overflow the 8 MB stack at about a million (metis-lang #3) *)
 let tmap f l = List.rev (List.rev_map f l)
 let tmapi f l = List.rev (snd (List.fold_left (fun (i, acc) x -> (i + 1, f i x :: acc)) (0, []) l))
+
+(* the served card's script with its extensions' clauses, each marked with its file *)
+let served_script ~name ~extensions (n, r, t, cl, pr) =
+  let ext = List.concat_map (fun p ->
+      let (_, _, _, ecl, _) = script_of ~name ~file:p ~relation:"served" ~text:None ~moves:[] in
+      List.map (fun (cn, w, kv) -> (cn, w, kv @ [("extension", PS (Filename.basename p))])) ecl) extensions in
+  script_json (n, r, t, cl @ ext, pr) []
+
+let dict init = List.fold_left (fun acc (a, n) ->
+    if List.mem_assoc a acc then List.map (fun (k, v) -> if k = a then (k, PI n) else (k, v)) acc
+    else acc @ [(a, PI n)]) [] init
+
+let emit_rules ~program ~extensions ~cat ~key ~init ~steps ~queries =
+  let lines = rule_lines (program :: extensions) in
+  let short n = match String.rindex_opt n '/' with
+    | Some i -> String.sub n (i + 1) (String.length n - i - 1) | None -> n in
+  let rules = List.filter_map (fun (e : Catalog.entry) ->
+      let row kind stage =
+        let name = short e.e_name in
+        let (w, tags) = Option.value (Hashtbl.find_opt lines name) ~default:("", []) in
+        Some (PO ([("name", PS name); ("kind", PS kind); ("stage", PS stage); ("line", PS w)]
+                  @ (match List.assoc_opt "target" tags with Some t -> [("target", PS t)] | None -> []))) in
+      match e.e_payload with
+      | Catalog.PSchema s -> row "clause" s.cs_stage
+      | Catalog.PLink l -> row "link" l.ls_pre
+      | Catalog.PHorn _ -> None) cat.Catalog.k_entries in
+  let name = cat.Catalog.k_name in
+  let (text, slots) = match scan program with
+    | Some s -> (s.s_text, s.s_types) | None -> (None, []) in
+  py_json (PO [
+      ("format", PS "metis-sidecar/1"); ("catalog", PS name); ("key", PS key);
+      ("extensions", PL (List.map (fun p -> PS (Filename.basename p)) extensions));
+      ("init", PO (dict init)); ("steps", PI steps);
+      ("stages", PL (List.map (fun s -> PS s) cat.Catalog.k_stages));
+      ("events", PL []); ("rules", PL rules);
+      ("cards", PL [PO [("name", PS name); ("text", ps_opt text); ("relation", PS "served"); ("moves", PL []);
+                        ("effects", PL []); ("slots", PL (List.map (fun s -> PS s) slots))]]);
+      ("queries", PL (List.map (fun q -> PS q) queries));
+      ("script", PL [served_script ~name ~extensions
+                       (script_of ~name ~file:program ~relation:"served" ~text ~moves:[])]);
+      ("ir", PN)]) ^ "\n"
 
 let emit ~program ~extensions ~cat ~prog ~init ~steps ~queries =
   let lines = rule_lines (program :: extensions) in
@@ -244,21 +285,13 @@ let emit ~program ~extensions ~cat ~prog ~init ~steps ~queries =
       let moves = match mv with Some (n, _) -> n | None -> [] in
       try
         let s = script_of ~name ~file ~relation:rel ~text ~moves in
-        if rel = "served" && extensions <> [] then begin
-          let (n, r, t, cl, pr) = s in
-          let ext = List.concat_map (fun p ->
-              let (_, _, _, ecl, _) = script_of ~name ~file:p ~relation:"served" ~text:None ~moves:[] in
-              List.map (fun (cn, w, kv) -> (cn, w, kv @ [("extension", PS (Filename.basename p))])) ecl) extensions in
-          script_json (n, r, t, cl @ ext, pr) []
-        end else script_json s []
+        if rel = "served" then served_script ~name ~extensions s else script_json s []
       with e -> PO [("name", PS name); ("relation", PS rel); ("text", ps_opt text); ("clauses", PL []);
                     ("atoms", PL []); ("error", PS (error_code e))]) cards in
   let side = PO [
       ("format", PS "metis-sidecar/1"); ("catalog", PS cname); ("key", PS (Nets.program_key prog));
       ("extensions", PL (List.map (fun p -> PS (Filename.basename p)) extensions));
-      ("init", PO (List.fold_left (fun acc (a, n) ->
-           if List.mem_assoc a acc then List.map (fun (k, v) -> if k = a then (k, PI n) else (k, v)) acc
-           else acc @ [(a, PI n)]) [] init));
+      ("init", PO (dict init));
       ("steps", PI steps);
       ("stages", PL (List.map (fun (s, _) -> PS s) prog.Ground.stages));
       ("events", PL events);

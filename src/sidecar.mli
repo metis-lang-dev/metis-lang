@@ -15,3 +15,8 @@ val py_json : py -> string
    cat / prog: its compiled catalog and ground program; init / steps / queries: its # case *)
 val emit : program:string -> extensions:string list -> cat:Catalog.t -> prog:Ground.program
   -> init:(string * int) list -> steps:int -> queries:string list -> string
+
+(* a member served by its rules (spec 21): no events, "rules" in their place, one entry a rule in the wire's order;
+   the served card alone, as a card's moves are ground events *)
+val emit_rules : program:string -> extensions:string list -> cat:Catalog.t -> key:string
+  -> init:(string * int) list -> steps:int -> queries:string list -> string

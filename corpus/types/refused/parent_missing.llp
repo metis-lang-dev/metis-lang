@@ -1,0 +1,6 @@
+% refused: type 'a' is put under 'b', which is not a type
+catalog parent_missing 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type a < b {x}.

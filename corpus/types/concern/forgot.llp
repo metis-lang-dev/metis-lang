@@ -1,0 +1,5 @@
+% refused: interface deeds: type 'parcel' gives no row of risks
+catalog parcels 1.
+extends desk.
+provenance hand "corpus" "2026-12-15".
+type parcel < act open.

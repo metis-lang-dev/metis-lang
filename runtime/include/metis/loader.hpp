@@ -16,6 +16,7 @@
 
 #include "metis/kernel.hpp"
 #include "metis/registry.hpp"
+#include "metis/rules.hpp"
 
 namespace metis {
 
@@ -30,6 +31,10 @@ struct LoadedProgram {
     // (kernel/wire.py emit_artifact)
     std::vector<std::string> ports_in, ports_out, ports_guard,
         ports_weight;
+    // a rule wire's rules (metisc --rules, its M record): `program` then
+    // starts with no events, and the Matcher adds the ones it meets
+    std::unique_ptr<RuleSet> rules;
+    std::unique_ptr<Sha256> rule_body;       // its key's body (program_key.hpp)
     bool ok = false;
     std::string error;
 };
@@ -50,6 +55,7 @@ inline LoadedProgram load_program(std::istream& in,
         lp.refs.reserve(events_hint);
     }
     bool seen_n = false;
+    uint32_t table = 0;                      // the guard table being read
     std::string line;
     // an event's atom lists, parsed here and copied out at their size
     std::vector<std::pair<Atom, int>> scratch[3];
@@ -60,6 +66,7 @@ inline LoadedProgram load_program(std::istream& in,
         std::istringstream ls(line);
         std::string tag;
         ls >> tag;
+        if (lp.rules && tag != "I" && tag != "S") canonical::line(*lp.rule_body, line);
         if (tag == "N") {
             if (seen_n) {                    // next program starts
                 in.seekg(pos);
@@ -121,6 +128,18 @@ inline LoadedProgram load_program(std::istream& in,
                 lp.error = "unknown port kind '" + kind + "'";
                 return lp;
             }
+        } else if (tag == "M") {
+            int version = 0;
+            ls >> version;
+            if (version != 1) {
+                lp.error = "rule wire version " + std::to_string(version) + ": this runtime reads 1";
+                return lp;
+            }
+            lp.rules = std::make_unique<RuleSet>();
+            lp.rule_body = std::make_unique<Sha256>();
+        } else if (tag == "G" && lp.rules) {
+            for (auto& s : lp.program.stage_names) ls >> s;
+        } else if (lp.rules && read_rule_record(tag, ls, *lp.rules, table)) {
         } else {                             // expectation/other record
             in.seekg(pos);
             break;
@@ -130,6 +149,7 @@ inline LoadedProgram load_program(std::istream& in,
         lp.error = "no program record (N) found";
         return lp;
     }
+    if (lp.rules) lp.rules->link();
     // no hint, or a wrong one: the tables at their size all the same
     lp.program.events.shrink_to_fit();
     lp.refs.shrink_to_fit();

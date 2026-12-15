@@ -1,0 +1,12 @@
+% corpus/diag (gate 11): the base of diag_types_pack.llp: one closed type, one open.
+catalog diag_types_base 1.
+layers (dyn ext).
+stages (act).
+type lamp {l1}.
+type room open.
+namespace w produce (dyn).
+pred lit(lamp) : w.
+stage act {
+  %% stays lit
+  stay [dyn] : lit(L) -o lit(L).
+}

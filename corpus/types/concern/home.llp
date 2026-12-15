@@ -1,0 +1,9 @@
+% the home agent's acts
+catalog home_acts 1.
+extends desk.
+provenance hand "corpus" "2026-12-15".
+% rows add up, down the tree, and are never overridden: what differs stands side by side
+type switching < act open.
+type unlocking < act open.
+risks(X, light) :- X : switching.
+risks(X, grave) :- X : unlocking.

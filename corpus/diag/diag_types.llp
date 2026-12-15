@@ -1,0 +1,15 @@
+% corpus/diag (gate 11): the type tree's compile findings (spec 21).
+catalog diag_types 1.
+layers (dyn).
+stages (act).
+type a < nowhere {x}.
+type room open.
+namespace w produce (dyn).
+pred at(a) : w.
+bwd same(room, room).
+same(X, X).
+interface rooms (room) : same at.
+stage act {
+  %% stays
+  stay [dyn] : at(X) -o at(X).
+}

@@ -1,0 +1,10 @@
+% outcome: a cleared act ends as its agent reports, once
+catalog outcome 1.
+layers (dyn ext).
+stages (desk ends).
+include "vocabulary.llp".
+pred reports(act, ending) : desk.
+stage ends {
+  %% the agent's report closes the act
+  close [dyn] : cleared(A) * reports(A, E) -o ended(A, E).
+}

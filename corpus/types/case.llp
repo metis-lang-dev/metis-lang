@@ -1,0 +1,26 @@
+% A case says who is there (spec 21 §3): `#member` is its own, as `#steps` is. The rule wire carries neither the members
+% nor what is said of them.
+catalog case 1.
+layers (dyn).
+stages (serve).
+type timer open.
+namespace w produce (dyn).
+pred free(timer) : w.
+pred counting(timer) : w.
+pred due(timer) : w.
+pred rang(timer) : w.
+pred cmd_timer : w.
+stage serve {
+  %% I set a timer for {T}.
+  set [dyn] : cmd_timer * free(T) -o counting(T).
+  %% Time's up: {T}.
+  ring [dyn] : due(T) * counting(T) -o free(T) * rang(T).
+}
+#member timer k1 k2
+#init free(T) 1
+#init free(k2) 0
+#init counting(k2) 1
+#init due(k2) 1
+#init cmd_timer 1
+#steps 4
+#query rang(k2)

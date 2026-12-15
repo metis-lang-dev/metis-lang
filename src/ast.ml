@@ -32,9 +32,17 @@ type link_d = {
 
 type port_kind = Weight | Guard | Input | Output
 
+(* a type's place (spec 21): the type it is under, and whether members may
+   arrive at run time (`type lamp < device {l1} open.`) *)
+type kind = { parent : string option; opened : bool }
+
+(* `X : lamp`, a premise on the variable's type, is an atom of this
+   reserved static predicate: ":lamp"(X) *)
+let is_type_atom p = p <> "" && p.[0] = ':'
+
 type decl =
   | DInclude of string * string list   (* the unit, the rules hidden from it: sorted, each once (spec/18 §3) *)
-  | DType of string * string list
+  | DType of string * string list * kind
   | DTypes of string list      (* `types (a b).`: abstract type names (spec 12) *)
   | DNamespace of string * string list * string list option
   | DPred of string * string list * string
@@ -50,6 +58,8 @@ type decl =
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
   | DInvariant of string * string list * int
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
+  | DInterface of string * string * string list
+      (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
 
 type catalog = {
   cname : string; cversion : int;
@@ -80,6 +90,10 @@ let rule_base n =
 let term_str = function TVar v -> v | TConst v -> v
 
 let atom_str a =
+  if is_type_atom a.pred then
+    Printf.sprintf "%s : %s" (String.concat "," (List.map term_str a.terms))
+      (String.sub a.pred 1 (String.length a.pred - 1))
+  else
   let base =
     if a.terms = [] then a.pred
     else Printf.sprintf "%s(%s)" a.pred
@@ -135,7 +149,11 @@ let hiding_str = function
 
 let decl_line = function
   | DInclude (p, h) -> Printf.sprintf "include \"%s\"%s." p (hiding_str h)
-  | DType (n, cs) -> Printf.sprintf "type %s {%s}." n (String.concat " " cs)
+  | DType (n, cs, k) ->
+    Printf.sprintf "type %s%s%s%s." n
+      (match k.parent with Some p -> " < " ^ p | None -> "")
+      (if cs = [] && k.opened then "" else Printf.sprintf " {%s}" (String.concat " " cs))
+      (if k.opened then " open" else "")
   | DTypes ns -> Printf.sprintf "types (%s)." (String.concat " " ns)
   | DNamespace (n, prod, cons) ->
     let c' = match cons with
@@ -171,6 +189,8 @@ let decl_line = function
     Printf.sprintf "family %s (%s)." n (String.concat " " ms)
   | DInvariant (n, ms, total) ->
     Printf.sprintf "invariant %s (%s) : %d." n (String.concat " " ms) total
+  | DInterface (n, t, ps) ->
+    Printf.sprintf "interface %s (%s) : %s." n t (String.concat " " ps)
   | DLink l ->
     let pre = if l.lpre_atoms = [] then l.lpre
       else l.lpre ^ " * " ^ atoms_str l.lpre_atoms in

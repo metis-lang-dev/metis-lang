@@ -269,3 +269,20 @@ error invariant-broken @ diag_closure.llp:30:3 (act/breaks)
 warning family-unread @ diag_closure.llp:21:8 (family/f3)
   family f3 (lonely).
   -> read a member of family f3 in some rule, or drop the declaration: a family exists for its readers
+error type-parent @ diag_types.llp:5:6 (type/a)
+  type a < nowhere {x}.
+  -> a subtype stands under one declared type: declare nowhere, or take a out from under it
+error interface-member @ diag_types.llp:11:11 (interface/rooms)
+  interface rooms (room) : same at.
+  -> name a `bwd` predicate with an argument of type room, or one above or under it
+error static-same-member @ diag_types.llp:10:1 (fact/same)
+  same(X,X).
+  | bwd same(room,room).
+  | type room: 0 constants
+  -> the members of room arrive at run time, so a static predicate knows them by type only: compare them in a rule (a shared variable, or X <> Y)
+error pack-extends-closed @ diag_types_pack.llp:6:6 (type/neon)
+  type neon < lamp {n1}.
+  -> declare lamp `open` in the base, or give neon no parent
+error interface-incomplete @ diag_interface.llp:6:6 (type/errand)
+  type errand < act {post shop}.
+  -> say it once for the type: `risks(…, X, …) :- X : errand.`

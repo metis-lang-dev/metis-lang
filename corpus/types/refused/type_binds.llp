@@ -1,0 +1,12 @@
+% refused: r: variable X on the right side is bound nowhere
+catalog type_binds 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type a {x}.
+pred p(a) : w.
+pred z : w.
+stage act {
+  %% a type premise binds nothing
+  r [dyn] : z * X : a -o p(X).
+}

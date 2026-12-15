@@ -4,8 +4,8 @@ Normative spec of the `.llp` surface, extracted from
 `metis/lang/parser.py` + `ast.py` + `compiler.py`. Python remains the
 reference implementation until the OCaml toolchain reaches golden
 parity; where this document and Python disagree, Python wins and the
-document gets fixed. Syntax is FROZEN (concurrent-LL level; no new
-sugar in scope).
+document gets fixed. Syntax was frozen at the concurrent-LL level
+until 2026-12-15, when the user lifted the freeze for types (spec 21).
 
 ## 1. Lexical
 
@@ -28,7 +28,7 @@ Tokens, longest-match, in priority order:
     range    ..
     num      \d+\.\d+ | \.\d+ | \d+
     ident    [A-Za-z][A-Za-z0-9_-]*      (hyphens legal inside)
-    punct    one of  { } ( ) . , * : [ ] ~ $
+    punct    one of  { } ( ) . , * : [ ] ~ $ <      (`<` after `<>`; spec 21)
     ws       [ \t\n]+                    (dropped)
 
 Any other character is a lex error with its byte offset.
@@ -46,14 +46,17 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
     decl        ::= include | extends | provenance | layers | stages
                   | typedecl | abstract | namespace | pred | bwd | port
                   | stagedef | link | hornfact | hornrule
-                  | family | invariant
+                  | family | invariant | interface
     include     ::= "include" string ["hiding" "(" ident* ")"] "."
     extends     ::= "extends" ident "."
     provenance  ::= "provenance" ident string string "."
     layers      ::= "layers" "(" ident* ")" "."
     stages      ::= "stages" "(" ident* ")" "."      (only when
                      followed by "(" — else "stage"~ident collision)
-    typedecl    ::= "type" ident "{" typeconst* "}" "."
+    typedecl    ::= "type" ident ["<" ident]
+                     ("{" typeconst* "}" ["open"] | "open") "."
+                     (spec 21: the type it is under; `open`, members
+                     arrive at run time)
     abstract    ::= "types" "(" ident* ")" "."       (only when
                      followed by "(" — elsewhere `types` is an
                      identifier; spec 12: ABSTRACT types, names whose
@@ -74,6 +77,8 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      declarations, §5a)
     invariant   ::= "invariant" ident "(" ident+ ")" ":" num "."
                      (likewise; num is a whole number of tokens)
+    interface   ::= "interface" ident "(" ident ")" ":" ident+ "."
+                     (likewise an identifier elsewhere; spec 21 §4)
     port        ::= ("weight"|"guard"|"input"|"output") ident
                      [sigargs] [readsblock] "."
                      (readsblock legal on "weight" only)
@@ -90,7 +95,9 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      weights mandatory per branch; <name>-<k> names
                      are reserved, duplicates rejected)
     body        ::= bodyelem ("*" bodyelem)*
-    bodyelem    ::= distinct | atom
+    bodyelem    ::= distinct | typed | atom
+    typed       ::= VARIDENT ":" ident       (a type premise, spec 21;
+                     also in a link's and a Horn rule's body)
     distinct    ::= VARIDENT "<>" ident      (lookahead: ident with
                      uppercase first + next token <>)
     head        ::= "(" ")" | atom ("*" atom)*
@@ -105,7 +112,7 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      ident ["*" atom ("*" atom)*] "-o"
                      ident ["*" atom ("*" atom)*] "."
     hornfact    ::= atom "."
-    hornrule    ::= atom ":-" atom ("," atom)* "."
+    hornrule    ::= atom ":-" (atom | typed) ("," (atom | typed))* "."
 
 Any bare atom at top level is a Horn fact or (with `:-`) a Horn rule.
 
@@ -368,7 +375,8 @@ program_key are byte-identical with or without them.
 
 A directive is a line whose first non-blank character is `#`; its
 body is ONE case-manifest line, same vocabulary, same driver code
-(`init <atom> <count>`, `steps <n>`, `seeds <n>`, `unknown <atom>`,
+(`init <atom> <count>`, `member <type> <name> ...` and an `init` atom over a whole type
+(21-types-and-rules §3), `steps <n>`, `seeds <n>`, `unknown <atom>`,
 `query <atom>`, `lik <atom>=<v> ...`, `interactive <stage>`). At most
 one `init` line per atom. `interactive <stage>` (the additive &,
 Ceptre's `#interactive`) makes `--run` resolve that stage's CHOICE
