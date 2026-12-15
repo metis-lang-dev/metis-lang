@@ -13,7 +13,13 @@ type class {function lighting}.
 type ported < class {heating humidifying}.
 bwd sub_class(class, class).
 sub_class(lighting, function). sub_class(heating, function). sub_class(humidifying, function).
+%% {K} was begun.
+pred begun(class) : g.
+%% {K} goes.
+pred going(class) : g.
 stage act {
   %% It reads the stop.
   stop [dyn] : tick__stop -o stopped.
+  %% {K} begun, it goes: an event for each class, a pruned one's never fires.
+  go [dyn] : begun(K) -o going(K).
 }
