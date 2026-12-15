@@ -13,6 +13,7 @@ type term = TVar of string | TConst of string
 type atom = { pred : string; terms : term list; persist : bool }
 
 type body_elem = BAtom of atom | BDistinct of string * string
+  | BNot of atom   (* `~p`: p one of a declared pair; read as `$q`, its partner (spec/00 §5b) *)
 
 type weight =
   | WVal of float

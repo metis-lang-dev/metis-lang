@@ -447,7 +447,7 @@ let load_member dir name role =
                 rules := !rules @ [{ r_name = r.rname; r_file = f;
                                      r_body = List.filter_map (function
                                          | BAtom a -> Some (a, if a.persist then 'r' else 'c')
-                                         | BDistinct _ -> None) r.rbody;
+                                         | BDistinct _ | BNot _ -> None) r.rbody;
                                      r_head = r.rhead }])
               s.srules
           | DLink l ->

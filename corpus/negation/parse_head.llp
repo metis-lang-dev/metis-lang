@@ -1,0 +1,13 @@
+% ~ in a head is refused by the parser: ~p is read, only in a premise (ci gate 34)
+catalog negation-head 1.
+layers (dyn).
+stages (act).
+namespace m produce (dyn).
+pred a : m.
+pred b : m.
+pred go : m.
+family ab (a b).
+stage act {
+  %% go: not a.
+  bad [dyn] : $a * go -o ~b.
+}

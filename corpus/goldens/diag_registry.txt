@@ -24,6 +24,7 @@ decl-duplicate error compile
 mark-name-unknown error compile
 family-member-unknown error compile
 family-produced error compile
+negation-not-pair error compile
 family-unread warning compile
 invariant-member-unknown error compile
 invariant-broken error compile

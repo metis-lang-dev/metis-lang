@@ -1,0 +1,9 @@
+% pack_hand.llp: pack.llp with each ~p written as $q by hand.
+catalog negation-pack 1.
+extends negation-base.
+stage act {
+  %% not lit: the lamp goes on.
+  light [dyn] : $dark * want_light -o lamp_on.
+  %% the tools are not free: the job waits.
+  wait [dyn] : $tools_held * job -o queued.
+}

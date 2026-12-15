@@ -1,0 +1,19 @@
+% the pairs `~` reads (spec/00 §5b), in a unit of their own: the program
+% that includes it rewrites ~p after the splice, as if written here.
+catalog negation-pairs 1.
+layers (dyn).
+namespace room produce (dyn).
+namespace work produce (dyn).
+pred lit : room.        % readings the host publishes, one of the two
+pred dark : room.
+pred want_light : room.
+pred lamp_on : room.
+pred tools_free : work. % the member's own: one token over the two
+pred tools_held : work.
+pred job : work.
+pred queued : work.
+pred working : work.
+pred done : work.
+pred ready : work.
+family light (lit dark).
+invariant tools (tools_free tools_held) : 1.

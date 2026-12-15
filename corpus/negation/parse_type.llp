@@ -1,0 +1,11 @@
+% ~ over a type premise is refused by the parser: it is no predicate (ci gate 34)
+catalog negation-typed 1.
+layers (dyn).
+stages (act).
+type thing {t1 t2}.
+namespace m produce (dyn).
+pred h(thing) : m.
+stage act {
+  %% not a thing.
+  bad [dyn] : ~T : thing * $h(T) -o ().
+}

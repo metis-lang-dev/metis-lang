@@ -1,0 +1,13 @@
+% ~$p is refused by the parser: ~ already reads (ci gate 34)
+catalog negation-dollar 1.
+layers (dyn).
+stages (act).
+namespace m produce (dyn).
+pred a : m.
+pred b : m.
+pred go : m.
+family ab (a b).
+stage act {
+  %% a is not held.
+  bad [dyn] : ~$a * go -o ().
+}

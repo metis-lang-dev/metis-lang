@@ -1,0 +1,20 @@
+% D2 fixture (spec 08), `~p` (spec/00 §5b): negation-not-pair, once.
+% `ok` is clean: a and b are a two-member family, so ~a is $b. `none`
+% negates a pred in no pair. Every other way a ~ names no pair is in
+% corpus/negation/refusals.llp (ci gate 34).
+catalog diag-negation 1.
+layers (dyn).
+stages (act).
+namespace m produce (dyn).
+pred a : m.
+pred b : m.
+pred lonely : m.
+pred go : m.
+pred done : m.
+family ab (a b).
+stage act {
+  %% a is not held: b is, read.
+  ok [dyn] : ~a * go -o done.
+  %% lonely is in no pair.
+  none [dyn] : ~lonely * go -o done.
+}

@@ -43,6 +43,7 @@ let registry = [
   ("mark-name-unknown", ("error", "compile"));
   ("family-member-unknown", ("error", "compile"));
   ("family-produced", ("error", "compile"));
+  ("negation-not-pair", ("error", "compile"));
   ("family-unread", ("warning", "compile"));
   ("invariant-member-unknown", ("error", "compile"));
   ("invariant-broken", ("error", "compile"));
@@ -150,6 +151,8 @@ let hint code data =
     String.concat "" [ "declare "; g "member"; " with `pred`, or take it out of family "; g "family"; ": a family's members are state predicates the host publishes" ]
   | "family-produced" ->
     String.concat "" [ "read "; g "members"; " with $ in "; g "rule"; ": family "; g "family"; " is the host's exclusive reading, no rule writes a member" ]
+  | "negation-not-pair" ->
+    String.concat "" [ "write the premise "; g "pred"; " reads in "; g "rule"; " as itself (with $), or declare the two-member family or invariant (sum 1, no arguments) it is one of: ~p is $q only for a pair" ]
   | "family-unread" ->
     String.concat "" [ "read a member of family "; g "family"; " in some rule, or drop the declaration: a family exists for its readers" ]
   | "invariant-member-unknown" ->

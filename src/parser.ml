@@ -103,6 +103,8 @@ let atom p =
   | Some (Ident v), Some (Punct ':') when is_upper v ->
     ignore (next p); ignore (next p);
     { pred = ":" ^ expect_ident p; terms = [ TVar v ]; persist = false }
+  | Some (Punct '~'), _ ->
+    fail "%s: ~p is read only in a rule's premise (spec/00 §5b)" (where p)
   | _ ->
   let persist = (peek p = Some (Punct '$')) in
   if persist then ignore (next p);
@@ -126,6 +128,17 @@ let body_elem p =
   | Some (Ident v), Some Ne when is_upper v ->
     ignore (next p); ignore (next p);
     BDistinct (v, expect_ident p)
+  | Some (Punct '~'), _ ->
+    (* `~p`: the other member of p's declared pair, read (spec/00 §5b);
+       already a read, so `~$p` is refused *)
+    ignore (next p);
+    if peek p = Some (Punct '$') then
+      fail "%s: ~ reads the other member of a pair: write ~p, not ~$p" (where p);
+    (match peek p, peek ~k:1 p with
+     | Some (Ident v), Some (Punct ':') when is_upper v ->
+       fail "%s: ~ takes a predicate's atom, not a type premise" (where p)
+     | _ -> ());
+    BNot (atom p)
   | _ -> BAtom (atom p)
 
 let star_list p elem =

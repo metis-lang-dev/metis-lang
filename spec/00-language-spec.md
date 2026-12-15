@@ -104,7 +104,8 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      weights mandatory per branch; <name>-<k> names
                      are reserved, duplicates rejected)
     body        ::= bodyelem ("*" bodyelem)*
-    bodyelem    ::= distinct | typed | atom
+    bodyelem    ::= distinct | typed | negation | atom
+    negation    ::= "~" ident ("(" term ("," term)* ")")?   (§5b; not ~$p, not ~X : t)
     typed       ::= VARIDENT ":" ident       (a type premise, spec 21;
                      also in a link's and a Horn rule's body)
     distinct    ::= VARIDENT "<>" ident      (lookahead: ident with
@@ -357,6 +358,33 @@ The order of emission (both toolchains): each family's unknown
 members, each invariant's unknown members, then per rule and link in
 source order `family-produced` then `invariant-broken`, then
 `family-unread` per family.
+
+## 5b. `~p`, the other member of a pair (2026-12-16)
+
+A pair is a `family` of two members, or an `invariant` of two members
+summing to 1 (§5a): in every reachable state exactly one of them holds.
+So in a premise `~p` says "not p", and that is `$q`, the other member,
+read. The compiler rewrites it so, after includes are resolved (and in
+a pack, with its base's pairs too): the program, its canonical key
+(spec/03), its IR, its ground and rule wires, its sidecar and its lint
+are those of the same rules written `$q` by hand. The pretty-printer
+keeps `~p` (parse (pretty a) = a); the source key of a unit, which is
+over its text, is the only place the two spellings differ. No runtime
+change; metispy mirrors it (`metis.lang.compiler.negate_pairs`).
+
+Exact only when neither member takes arguments: a pair holds one member
+PREDICATE, not one per argument (metispy `trace families` counts any
+atom of a member; an invariant counts every ground atom), so `~p(a)`
+would not be `$q(a)` — `p(b)` may be the one that holds. A pair over
+arguments would need exclusivity per argument tuple, which neither
+declaration states.
+
+`negation-not-pair` (error, at the rule): a `~p` that names no one
+partner. Its words say which: a family or invariant with other than two
+members, an invariant whose sum is not 1, a pair whose members take
+arguments, p in two pairs with different partners, or p in no pair. The
+parser refuses `~$p` (`~` already reads) and `~X : t` (a type premise is
+no predicate). ci gate 34 (corpus/negation); D2 row diag_negation.llp.
 
 ## 6. Kernel typecheck (containment)
 

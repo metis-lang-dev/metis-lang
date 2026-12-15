@@ -1,0 +1,56 @@
+% `~p` (spec/00 §5b), ci gate 34: every way a negation names no pair,
+% each negation-not-pair with its own words. `ok` is clean: a and b are a
+% two-member family, so ~a is $b. The rest: a family of three (~x), an
+% invariant of three (~s), an invariant summing to 2 (~u), a pair whose
+% members take arguments (~g(T)), p in two pairs with different partners
+% (~p), and a pred in no pair (~lonely). A type premise (~T : thing) and
+% ~$p are refused by the parser (ci gate 34).
+% `reads` reads every member, so no family is unread.
+catalog negation-refusals 1.
+layers (dyn).
+stages (act).
+namespace m produce (dyn).
+type thing {t1 t2}.
+pred a : m.
+pred b : m.
+pred x : m.
+pred y : m.
+pred z : m.
+pred s : m.
+pred t : m.
+pred w : m.
+pred u : m.
+pred v : m.
+pred g(thing) : m.
+pred h(thing) : m.
+pred p : m.
+pred q : m.
+pred r : m.
+pred lonely : m.
+pred go : m.
+pred done : m.
+family ab (a b).
+family xyz (x y z).
+family gh (g h).
+family pq (p q).
+invariant stw (s t w) : 1.
+invariant uv (u v) : 2.
+invariant pr (p r) : 1.
+stage act {
+  %% the members read, each family has a reader.
+  reads [dyn] : $a * $x * $g(T) * $p * go -o done.
+  %% a is not held: b is, read.
+  ok [dyn] : ~a * go -o done.
+  %% x is one of three.
+  three [dyn] : ~x * go -o done.
+  %% s is one of three, summing to 1.
+  inv_three [dyn] : ~s * go -o done.
+  %% u and v sum to 2.
+  inv_two [dyn] : ~u * go -o done.
+  %% g and h are a pair over things.
+  args [dyn] : ~g(T) * $h(T) * go -o done.
+  %% p is in pq and in pr.
+  two_pairs [dyn] : ~p * go -o done.
+  %% lonely is in no pair.
+  none [dyn] : ~lonely * go -o done.
+}

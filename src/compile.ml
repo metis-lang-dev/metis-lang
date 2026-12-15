@@ -279,7 +279,80 @@ let rec resolve_in taken plain (c : Ast.catalog) base_dir seen =
             cdecls = decls; cdecl_locs = List.map snd pairs },
    List.concat_map (fun (_, h, _, _) -> h) !hid)
 
-let resolve_includes c base_dir = fst (resolve_in (ref []) true c base_dir [])
+(* -- `~p`, the other member of a pair (spec/00 §5b) ------------------- *)
+
+(* A family the host publishes exactly-one-of, or an invariant summing to
+   1, with two members p and q: in every reachable state one of them
+   holds, so `~p` in a premise is `$q`, read. Exact only when neither
+   takes arguments: a pair holds one member PREDICATE, not one per
+   argument (metispy's `trace families` counts any atom of a member), so
+   `~p(a)` would not be `$q(a)`. The rewrite runs on the resolved
+   program (resolve_includes) and again in compile with the base's
+   pairs; what is left is the finding `negation-not-pair`. Nothing of it
+   is in the canonical key, the wire or the runtime. *)
+type pair_ctx = {
+  px_fams : (string * string list) list;
+  px_invs : (string * string list * int) list;
+  px_sigs : (string * string list) list }
+
+let pair_ctx_of decls = {
+  px_fams = List.filter_map (function DFamily (n, ms) -> Some (n, ms) | _ -> None) decls;
+  px_invs = List.filter_map (function DInvariant (n, ms, t) -> Some (n, ms, t) | _ -> None) decls;
+  px_sigs = List.filter_map (function
+      | DPred (n, args, _, _) -> Some (n, args) | DBwd (n, args) -> Some (n, args) | _ -> None) decls }
+
+(* p's partner, or why `~p` names none *)
+let negation_partner ctx (a : atom) : (string, string) result =
+  let p = a.pred in
+  let pairs =
+    List.filter_map (fun (n, ms) -> match ms with
+        | [ x; y ] -> Some ("family " ^ n, x, y) | _ -> None) ctx.px_fams
+    @ List.filter_map (fun (n, ms, t) -> match ms, t with
+        | [ x; y ], 1 -> Some ("invariant " ^ n, x, y) | _ -> None) ctx.px_invs in
+  let partners = List.sort_uniq compare (List.filter_map (fun (_, x, y) ->
+      if x = p then Some y else if y = p then Some x else None) pairs) in
+  match partners with
+  | [ q ] ->
+    let takes n = match List.assoc_opt n ctx.px_sigs with
+      | Some (_ :: _) -> true | _ -> false in
+    if a.terms <> [] || takes p || takes q then
+      Error (Printf.sprintf
+               "~%s: '%s' and '%s' are a pair, but a pair holds one member, not one per argument: ~%s is not %s"
+               (atom_str a) p q (atom_str a) (atom_str { a with pred = q; persist = true }))
+    else Ok q
+  | [] ->
+    let in_fam = List.find_opt (fun (_, ms) -> List.mem p ms) ctx.px_fams in
+    let in_inv = List.find_opt (fun (_, ms, _) -> List.mem p ms) ctx.px_invs in
+    Error (match in_fam, in_inv with
+        | Some (n, ms), _ ->
+          Printf.sprintf "~%s: family %s has %d members, not two: no one member is the other"
+            p n (List.length ms)
+        | None, Some (n, ms, _) when List.length ms <> 2 ->
+          Printf.sprintf "~%s: invariant %s has %d members, not two: no one member is the other"
+            p n (List.length ms)
+        | None, Some (n, _, t) ->
+          Printf.sprintf "~%s: invariant %s sums to %d, not 1: both members may hold, or neither"
+            p n t
+        | None, None ->
+          Printf.sprintf "~%s: '%s' is in no family or invariant of two members: declare the pair it is one of"
+            (atom_str a) p)
+  | qs ->
+    Error (Printf.sprintf "~%s: '%s' is in pairs with %s: ~ names no one member"
+             p p (String.concat " and " (List.map (Printf.sprintf "'%s'") qs)))
+
+let negate_pairs ctx (c : catalog) =
+  let fix (r : rule) = { r with rbody = List.map (function
+      | BNot a as e -> (match negation_partner ctx a with
+          | Ok q -> BAtom { pred = q; terms = []; persist = true }
+          | Error _ -> e)
+      | e -> e) r.rbody } in
+  { c with cdecls = List.map (function
+        | DStage s -> DStage { s with srules = List.map fix s.srules }
+        | d -> d) c.cdecls }
+
+let resolve_includes c base_dir =
+  let r = fst (resolve_in (ref []) true c base_dir []) in
+  negate_pairs (pair_ctx_of r.cdecls) r
 
 (* -- compilation ------------------------------------------------------ *)
 
@@ -499,6 +572,17 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
   (* the base's types: every name it declares (abstract ones included)
      resolves a signature; only the defined ones carry members to check
      a constant against *)
+  (* `~p` over the base's pairs too (a pack's premise over its base's
+     family); what is left is a finding at its rule, below *)
+  let neg_ctx =
+    let own = pair_ctx_of cat.cdecls in
+    match base with
+    | Some ((bcat : Catalog.t), _) ->
+      { px_fams = bcat.k_families @ own.px_fams;
+        px_invs = bcat.k_invariants @ own.px_invs;
+        px_sigs = base_sigs @ own.px_sigs }
+    | None -> own in
+  let cat = negate_pairs neg_ctx cat in
   let base_names = List.map fst base_types in
   let base_types = match base with
     | Some ((bcat : Catalog.t), _) ->
@@ -841,12 +925,21 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
       | DStage s ->
         List.iter (fun (r : rule) ->
             let body_atoms = List.filter_map (function
-                | BAtom a -> Some a | BDistinct _ -> None) r.rbody in
+                | BAtom a -> Some a | BDistinct _ | BNot _ -> None) r.rbody in
             let atoms = body_atoms @ r.rhead in
             let rsrc = src_of r.rloc (s.sname ^ "/" ^ r.rname) r.rdoc
                 (rule_line r)
                 (List.filter (fun (a : atom) -> a.pred <> "one") atoms) in
             let emit = emitter rsrc in
+            (* a `~p` the pairs did not rewrite (negate_pairs, above) *)
+            List.iter (function
+                | BNot a ->
+                  (match negation_partner neg_ctx a with
+                   | Error why ->
+                     emit "negation-not-pair" why
+                       [ ("rule", r.rname); ("pred", a.pred) ]
+                   | Ok _ -> ())
+                | _ -> ()) r.rbody;
             clauses := !clauses @ [ (r.rname, body_atoms, r.rhead, rsrc) ];
             if String.trim r.rdoc = "" then
               emit "doc-missing"
@@ -878,7 +971,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                must be a member of X's type. Else the pair would silently
                exclude nothing: a typo for a constant, or an unbound variable *)
             List.iter (function
-                | BAtom _ -> ()
+                | BAtom _ | BNot _ -> ()
                 | BDistinct (x, t) ->
                   let is_var v = v <> "" && v.[0] >= 'A' && v.[0] <= 'Z' in
                   List.iter (fun v ->
@@ -917,7 +1010,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
             let consume = ref [] and persist = ref []
             and guards = ref [] in
             List.iter (function
-                | BDistinct _ -> ()
+                | BDistinct _ | BNot _ -> ()
                 | BAtom a when is_type_atom a.pred -> ()  (* spent on the variable's type *)
                 | BAtom a ->
                   if is_bwd a.pred then
@@ -980,7 +1073,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                      cs_guards = !guards;
                      cs_distinct = List.filter_map (function
                          | BDistinct (a, b) -> Some (a, b)
-                         | BAtom _ -> None) r.rbody;
+                         | BAtom _ | BNot _ -> None) r.rbody;
                      cs_weight = !weight } }])
           s.srules
       | DLink l ->

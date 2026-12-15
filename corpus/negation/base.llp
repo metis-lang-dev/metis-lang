@@ -1,0 +1,13 @@
+% a base whose pairs a pack reads with ~ (spec/00 §5b): pack.llp extends
+% it; the pack's ~p is rewritten with the base's family and invariant.
+catalog negation-base 1.
+include "pairs.llp".
+stages (act).
+stage act {
+  %% the tools are free: take them.
+  take [dyn] : tools_free * job -o tools_held * working.
+  %% done: give them back.
+  give [dyn] : tools_held * working -o tools_free * done.
+  %% lit, and the lamp on: it goes off.
+  off [dyn] : $lit * lamp_on -o ().
+}

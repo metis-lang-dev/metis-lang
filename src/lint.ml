@@ -167,7 +167,8 @@ let norm (elems : body_elem list) =
   let get v = match List.assoc_opt v !names with Some n -> n | None -> v in
   let out = List.map (function
       | BDistinct (a, b) -> NDistinct (get a, get b)
-      | BAtom a -> NAtom (a.pred, a.persist, List.map t a.terms)) elems in
+      | BAtom a -> NAtom (a.pred, a.persist, List.map t a.terms)
+      | BNot a -> NAtom ("~" ^ a.pred, true, List.map t a.terms)) elems in   (* one not a pair: compile refuses it *)
   List.sort compare out
 
 let src (l : Ast.loc) decl ?(doc = "") line_txt =
@@ -244,7 +245,7 @@ let lint (cat : Ast.catalog) (k : Catalog.t) ~text ?manifest ?path () =
       | DStage s ->
         List.map (fun r ->
             (s.sname, r.rname, r.rbody,
-             List.filter_map (function BAtom a -> Some a | BDistinct _ -> None) r.rbody,
+             List.filter_map (function BAtom a -> Some a | BDistinct _ | BNot _ -> None) r.rbody,
              r.rhead, rule_line r, r.rdoc, r.rloc)) s.srules
       | DLink ln ->
         [ ("qui", ln.lname, List.map (fun a -> BAtom a) ln.lpre_atoms, ln.lpre_atoms,

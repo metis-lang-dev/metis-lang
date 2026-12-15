@@ -139,7 +139,7 @@ let script_of ~name ~file ~relation ~text ~moves =
           then None
           else
             let (w, tags) = words r.rdoc in
-            let body = List.filter_map (function BAtom a -> Some a | BDistinct _ -> None) r.rbody in
+            let body = List.filter_map (function BAtom a -> Some a | BDistinct _ | BNot _ -> None) r.rbody in
             Some (r.rname, w, [("name", PS r.rname); ("stage", PS st.sname); ("doc", PS w);
                                ("premises", side body); ("effects", side r.rhead);
                                ("target", ps_opt (List.assoc_opt "target" tags))])) st.srules

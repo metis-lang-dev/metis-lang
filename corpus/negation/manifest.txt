@@ -1,0 +1,43 @@
+# ~p (spec/00 §5b), ci gate 34: each pair of cases is one program, its ~
+# written as $q by hand in the second. Keys, IR and traces equal up to the
+# case's name.
+case sugar
+llp sugar.llp
+init want_light 1
+init dark 1
+init tools_free 1
+init job 1
+init queued 1
+steps 4
+seeds 3
+end
+case hand
+llp hand.llp
+init want_light 1
+init dark 1
+init tools_free 1
+init job 1
+init queued 1
+steps 4
+seeds 3
+end
+case pack
+llp base.llp
+pack pack.llp
+init want_light 1
+init dark 1
+init tools_free 1
+init job 1
+steps 4
+seeds 3
+end
+case pack-hand
+llp base.llp
+pack pack_hand.llp
+init want_light 1
+init dark 1
+init tools_free 1
+init job 1
+steps 4
+seeds 3
+end

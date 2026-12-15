@@ -1,0 +1,17 @@
+% hand.llp: sugar.llp with each ~p written as the read of its partner,
+% $q, by hand (ci gate 34 holds the two to one program).
+catalog negation 1.
+include "pairs.llp".
+stages (act).
+stage act {
+  %% not lit: the lamp goes on (the host says dark).
+  light [dyn] : $dark * want_light -o lamp_on.
+  %% the tools are not free: the job waits.
+  wait [dyn] : $tools_held * job -o queued.
+  %% the tools are free: take them.
+  take [dyn] : tools_free * job -o tools_held * working.
+  %% done: give them back, and a queued job runs.
+  give [dyn] : tools_held * working -o tools_free * done.
+  %% a queued job, the tools not held: it is noted ready.
+  rerun [dyn] : $tools_free * queued -o ready.
+}
