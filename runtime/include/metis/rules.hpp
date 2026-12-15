@@ -311,7 +311,8 @@ class Matcher {
         for (size_t i = 0; i < rs_.rules.size(); ++i)
             for (const auto* side : {&rs_.rules[i].consume, &rs_.rules[i].persist})
                 for (const Pattern& p : *side)
-                    if (readers_[p.pred].empty() || readers_[p.pred].back() != static_cast<int>(i))
+                    if (std::find(readers_[p.pred].begin(), readers_[p.pred].end(), static_cast<int>(i)) ==
+                        readers_[p.pred].end())
                         readers_[p.pred].push_back(static_cast<int>(i));
     }
 
@@ -828,8 +829,8 @@ class Matcher {
     uint64_t clock_ = 1;                                     // moves when the state or the members do
     uint64_t members_at_ = 0;                                // the members' last change
     std::vector<Atom> present_, next_;                       // the state held, sorted
-    std::vector<Held> held_;
-    std::vector<std::unique_ptr<ByArg>> index_;              // ... and by argument, where many                                 // ... by predicate
+    std::vector<Held> held_;                                 // ... by predicate
+    std::vector<std::unique_ptr<ByArg>> index_;              // ... and by argument, where many
     std::vector<Found> found_;                               // by rule
     std::vector<std::vector<int>> readers_;                  // by predicate: the rules that consume or read it
     std::vector<Const> bind_, key_;                          // the join's bindings, a guard's key

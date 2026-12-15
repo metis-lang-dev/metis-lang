@@ -1,0 +1,32 @@
+% many atoms of one predicate (past the matcher's index at 32, and back), joined on a bound argument from either
+% side, read by rules of the other stage and by persist: the marks and the index against the ground wire
+catalog mstress 1.
+layers (dyn).
+stages (s1 s2).
+type k {k0 .. k39}.
+type c {c0 .. c3}.
+namespace w produce (dyn).
+pred on(k, c) : w.
+pred off(k) : w.
+pred sel(c) : w.
+pred hit(k, c) : w.
+stage s1 {
+  %% flip
+  flip [dyn] : on(K, C) * $sel(C) -o off(K) * hit(K, C).
+  %% back
+  back [dyn] : off(K) * $sel(C) -o on(K, C).
+  %% pick
+  pick [dyn] : sel(C) -o sel(C).
+}
+%% across
+qui to2 [dyn] : s1 * sel(C) -o s2 * sel(C).
+stage s2 {
+  %% look
+  look [dyn] : hit(K, C) * $on(K, D) -o on(K, C) * off(K).
+  %% drop
+  drop [dyn] : $sel(C) * on(K, C) -o ().
+  %% grow
+  grow [dyn] : off(K) * $hit(J, C) -o on(K, C).
+}
+%% back across
+qui to1 [dyn] : s2 -o s1.

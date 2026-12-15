@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
     std::mt19937_64 rng(1);
     Compare same{ground, rules};
     double tg = 0, tr = 0, worst = 0;
-    long compared = 0;
+    long compared = 0, raw_compared = 0;
     std::set<std::string> fired;
     for (int w = 0; w < walks; ++w) {
         std::string snap = "metis-live 1\nstage " + stages[rng() % stages.size()] +
@@ -154,6 +154,26 @@ int main(int argc, char** argv) {
             worst = std::max(worst, d);
             ++compared;
             same("tier", x, y);
+            { // the incremental matcher's raw candidates = a fresh matcher's, from nothing, on the same state
+                LoadedProgram fp = load(argv[2]);
+                Live fresh(std::move(fp));
+                fresh.restore(rules.snapshot());
+                for (int tier = 0; tier < kTiers; ++tier) {
+                    std::vector<int> a, b;
+                    rules.candidates(rules.stage(), tier, rules.counts(), a);
+                    fresh.candidates(fresh.stage(), tier, fresh.counts(), b);
+                    std::vector<std::string> na, nb;
+                    for (int i : a) na.push_back(rules.program().program.events[i].name);
+                    for (int i : b) nb.push_back(fresh.program().program.events[i].name);
+                    ++raw_compared;
+                    if (na != nb) {
+                        std::printf("DIFFERENT raw candidates, tier %d: %zu incremental, %zu fresh\n", tier, na.size(), nb.size());
+                        for (auto& q : na) if (std::find(nb.begin(), nb.end(), q) == nb.end()) std::printf("  only incremental %s\n", q.c_str());
+                        for (auto& q : nb) if (std::find(na.begin(), na.end(), q) == na.end()) std::printf("  only fresh %s\n", q.c_str());
+                        return 1;
+                    }
+                }
+            }
             LiveEvent e, f;
             const StepResult r = ground.step(&e);
             if (r != rules.step(&f) || e.name != f.name || e.p != f.p ||
@@ -163,6 +183,7 @@ int main(int argc, char** argv) {
             fired.insert(e.name.substr(0, e.name.find('[')));
         }
     }
+    std::printf("raw     %ld tiers: incremental = fresh\n", raw_compared);
     std::printf("walks   %d, %ld tiers, %ld events enabled, %zu rules fired: the same\n"
                 "        a tier takes %.4f ms ground, %.4f ms by rules (slowest %.2f); "
                 "%zu events met, %ld KB in all\n",

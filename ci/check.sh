@@ -794,7 +794,9 @@ echo "BOUND 3/3 (refused by name with sizes; the bound rule wires; the bound mov
 echo "== 31. the rule wire (spec 21): rules matched against the state = the ground events"
 # rules_check: every atom held, the matcher finds the whole event table in the normative order; then random states and
 # firings, every tier and every seeded step the same. Over programs of each shape: links and quiescence, a weight port,
-# a cyclic guard, the live fixtures, and corpus/types/home.llp, whose rooms and devices arrive at run time.
+# a cyclic guard, many atoms of one predicate (mstress: past the index at 32 and back), the live fixtures, and
+# corpus/types/home.llp, whose rooms and devices arrive at run time. At every step of a walk the matcher's candidates,
+# before weighing, are also those of a fresh matcher on the same state: an over-match weighs 0 and would pass the rest.
 "$CXX" -std=c++17 -O2 -I"$ROOT/runtime/include" "$ROOT/runtime/tools/rules_check.cpp" -o "$WORK/rules_check"
 n=0
 for f in $(ls "$ROOT"/corpus/*.llp "$ROOT"/corpus/narrow/*.llp "$ROOT"/corpus/bound/bound.llp \
