@@ -841,6 +841,9 @@ grep -q '^A free(T) 1$' "$WORK/c.rules" && ! grep -q 'k[12]' "$WORK/c.rules" || 
 # what a program says under its interfaces, with no rule that reads it
 "$ROOT/src/metisc" --rows "$ROOT/corpus/types/port.llp" > "$WORK/port.rows"
 diff -u "$ROOT/corpus/goldens/port_rows.txt" "$WORK/port.rows"
+# one verb over a base of two kinds of device, each kind under its class: `one` per kind (refused/kind_*.llp)
+"$ROOT/src/metisc" --rows "$ROOT/corpus/types/devices.llp" > "$WORK/devices.rows"
+diff -u "$ROOT/corpus/goldens/devices_rows.txt" "$WORK/devices.rows"
 "$ROOT/src/metisc" --rows "$ROOT/corpus/types/declared.llp" > "$WORK/port.no" 2>&1 \
   && { echo "rows: a program with no interface gave some"; exit 1; }
 grep -q "no interface is declared" "$WORK/port.no" || { cat "$WORK/port.no"; exit 1; }

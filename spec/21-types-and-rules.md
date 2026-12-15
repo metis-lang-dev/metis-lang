@@ -86,7 +86,8 @@ with every pack admitted). The predicates are `bwd`, with an argument on the typ
 (`interface-member`); the first such argument is the one looked at.
 
 **The interface's own type** may lack rows. Then it is a *base*: a member arrives only in a type under it, as an object is
-never made of an abstract class alone.
+never made of an abstract class alone. So may any type under it that has types under it: `type ha_device < individual
+open.` with `ha_lamp` and `ha_dehumidifier` under it needs no `is_a` of its own when they have theirs.
 
 **Rows add up and are never overridden.** A type has its parent's rows and its own. If `deed` is `light` and
 `unlocking < deed` is `grave`, an unlocking is both, and a rule that asks for either finds it. What differs stands side by
@@ -95,6 +96,12 @@ side: `switching` and `unlocking`, each with its row. This is Horn logic, not a 
 **`one p` asks for exactly one row.** `interface deeds (act) : one risks.` refuses the `unlocking` above
 (`interface-many`): it has two. Use it where a rule reads the row as *the* answer, and two would let it take either. The
 rows counted are the distinct ones the member stands in, the inherited ones included.
+
+**Counted per kind.** A row whose other cells hold members yet to come stands for each kind of them. `does(on, begin,
+X) :- X : ha_device.` is one row for a lamp and one for a dehumidifier. A row over `ha_device` and one over `ha_lamp`
+are one row for a lamp. Each lamp's `is_a` says which class the verb then acts on (`corpus/types/devices.llp`). `one`
+asks for one row for each kind. `does(on, set, X) :- X : ha_lamp.` beside it gives a lamp two, and is refused
+(`refused/kind_twice.llp`). Rows over no member are counted as before, and stand beside each kind's.
 
 **`may p` asks for nothing**: the rows of `p` are part of what is said under the interface, and a type may have none.
 `one` and `may` before a name are marks; a predicate of either name can still be asked for, last in the list.

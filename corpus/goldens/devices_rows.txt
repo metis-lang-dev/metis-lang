@@ -1,0 +1,25 @@
+# metis rows — catalog devices v1; GENERATED, do not edit.
+W 1
+E individuals individual is_a
+E offering offered does fits
+T individual class base
+T offered verb base
+T ha_device individual base
+T ha_lamp ha_device open
+T ha_dehumidifier ha_device open
+T dev_verb offered closed on off dim
+H does
+h dim set *ha_lamp
+h off end *ha_dehumidifier
+h off end *ha_device
+h off end *ha_lamp
+h on begin *ha_dehumidifier
+h on begin *ha_device
+h on begin *ha_lamp
+H fits
+h dim
+h off
+h on
+H is_a
+h *ha_dehumidifier drying
+h *ha_lamp lighting

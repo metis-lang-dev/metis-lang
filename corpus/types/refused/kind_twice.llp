@@ -1,0 +1,32 @@
+% refused: interface offering: 'on' (type dev_verb) has 2 rows of does, one is asked for
+catalog devices 1.
+layers (dyn).
+stages (act).
+type deed {begin end set}.
+type class {lighting drying}.
+bwd applies(deed, class).
+applies(begin, lighting). applies(end, lighting). applies(set, lighting).
+applies(begin, drying). applies(end, drying).
+type individual < class open.
+bwd is_a(individual, class).
+interface individuals (individual) : one is_a.
+type verb open.
+type offered < verb open.
+bwd does(verb, deed, class).
+bwd fits(verb).
+bwd above(class, class).
+above(K, K) :- applies(D, K).
+above(X, K) :- is_a(X, K).
+fits(V) :- does(V, D, X), above(X, K), applies(D, K).
+interface offering (offered) : one does fits.
+
+type ha_device < individual open.
+type ha_lamp < ha_device open.
+type ha_dehumidifier < ha_device open.
+is_a(X, lighting) :- X : ha_lamp.
+is_a(X, drying) :- X : ha_dehumidifier.
+type dev_verb < offered {on off dim}.
+does(on, begin, X) :- X : ha_device.
+does(off, end, X) :- X : ha_device.
+does(dim, set, X) :- X : ha_lamp.
+does(on, set, X) :- X : ha_lamp.
