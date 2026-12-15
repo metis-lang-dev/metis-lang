@@ -1,0 +1,21 @@
+% an invariant over types (spec/00 §5a): its init holds the sum at each
+% tuple it holds a member at. One seat per place: here holds two tokens
+% (invariant-init at (here)); porch, beyond the type's members, one; hall
+% none, so no row, and none ever (the sum per tuple is kept). ci gate 34.
+catalog negation-tuples-init 1.
+layers (dyn).
+stages (act).
+type place {here hall}.
+namespace m produce (dyn).
+pred seat_free(place) : m.
+pred seat_taken(place) : m.
+pred guest(place) : m.
+pred seated(place) : m.
+invariant seat(place) (seat_free seat_taken) : 1.
+stage act {
+  %% a guest and a free seat: seated.
+  take [dyn] : seat_free(S) * guest(S) -o seat_taken(S) * seated(S).
+}
+#init seat_free(here)
+#init seat_taken(here)
+#init seat_free(porch)

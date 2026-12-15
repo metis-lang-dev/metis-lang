@@ -47,8 +47,8 @@ type t = {
   k_sigs : (string * string list) list;      (* pred or bwd -> its argument types (the rule wire's tables) *)
   k_entries : entry list;
   k_abstract : string list;   (* abstract types left abstract (spec 12) *)
-  k_families : (string * string list) list;
-  k_invariants : (string * string list * int) list;
+  k_families : (string * string list * string list) list;   (* name, members, the types it is over ([]: overall) *)
+  k_invariants : (string * string list * int * string list) list;
   k_interfaces : (string * string * string list * (string * string) list) list;   (* name, type, static predicates (spec 21 §4) *)
     (* the closure declarations (spec/00 §5a), the base's first: not in the
        canonical key, not on the wire; a pack's rules are checked against them *)

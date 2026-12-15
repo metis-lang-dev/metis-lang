@@ -42,10 +42,12 @@ let registry = [
   ("decl-duplicate", ("error", "compile"));
   ("mark-name-unknown", ("error", "compile"));
   ("family-member-unknown", ("error", "compile"));
+  ("family-member-signature", ("error", "compile"));
   ("family-produced", ("error", "compile"));
   ("negation-not-pair", ("error", "compile"));
   ("family-unread", ("warning", "compile"));
   ("invariant-member-unknown", ("error", "compile"));
+  ("invariant-member-signature", ("error", "compile"));
   ("invariant-broken", ("error", "compile"));
   ("type-unknown", ("error", "compile"));
   ("type-abstract", ("warning", "compile"));
@@ -149,6 +151,10 @@ let hint code data =
     String.concat "" [ "compile this pack against its base catalog "; g "base" ]
   | "family-member-unknown" ->
     String.concat "" [ "declare "; g "member"; " with `pred`, or take it out of family "; g "family"; ": a family's members are state predicates the host publishes" ]
+  | "family-member-signature" ->
+    String.concat "" [ "declare "; g "member"; " over ("; g "types"; "), as family "; g "family"; " is, or take it out: one member per tuple needs each over the same types (it is over ("; g "declared"; "))" ]
+  | "invariant-member-signature" ->
+    String.concat "" [ "declare "; g "member"; " over ("; g "types"; "), as invariant "; g "invariant"; " is, or take it out: a sum per tuple needs each member over the same types (it is over ("; g "declared"; "))" ]
   | "family-produced" ->
     String.concat "" [ "read "; g "members"; " with $ in "; g "rule"; ": family "; g "family"; " is the host's exclusive reading, no rule writes a member" ]
   | "negation-not-pair" ->
@@ -160,7 +166,9 @@ let hint code data =
   | "invariant-broken" ->
     String.concat "" [ "make "; g "rule"; " keep the sum of invariant "; g "invariant"; ": what it consumes of the members it produces again ("; g "delta"; " now)" ]
   | "invariant-init" ->
-    String.concat "" [ "make the init hold exactly "; g "total"; " token(s) over "; g "members"; " (it holds "; g "held"; "), or change the declared sum of "; g "invariant" ]
+    String.concat "" [ "make the init hold exactly "; g "total"; " token(s) over "; g "members";
+                       (if g "tuple" = "" then "" else " at (" ^ g "tuple" ^ ")");
+                       " (it holds "; g "held"; "), or change the declared sum of "; g "invariant" ]
   | "state-dead-end" ->
     String.concat "" [ "give "; g "pred"; " a consumer (a release, a cancel, a done), list it as out or a status in the manifest, or drop the rule that produces it: a hold with no way on" ]
   | "state-unproduced" ->

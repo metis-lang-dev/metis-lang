@@ -1,0 +1,36 @@
+% `~p(X, Y)` over a pair declared over types (spec/00 §5a, §5b): one member
+% per tuple, so ~going_on(J, S) is $still(J, S), its arguments passed
+% through (a constant too: here). tuples_hand.llp is the same program with
+% each ~ written by hand; ci gate 34 holds the two to one program.
+catalog negation-tuples 1.
+layers (dyn).
+stages (act).
+type job {wash dry}.
+type place {here hall}.
+namespace world produce (dyn).
+pred going_on(job, place) : world.   % the host's, one of the two per job and place
+pred still(job, place) : world.
+pred wanted(job, place) : world.
+pred asked(job, place) : world.
+pred check(job, place) : world.
+pred seen(job, place) : world.
+pred seat_free(place) : world.      % the member's own, one token per place
+pred seat_taken(place) : world.
+pred guest(place) : world.
+pred seated(place) : world.
+pred call(place) : world.
+pred answered(place) : world.
+family going(job, place) (going_on still).
+invariant seat(place) (seat_free seat_taken) : 1.
+stage act {
+  %% a job wanted here and not going on here: ask for it.
+  ask [dyn] : ~going_on(J, here) * wanted(J, here) -o asked(J, here).
+  %% a job not still at a place, checked there: it is seen going.
+  sweep [dyn] : ~still(J, S) * check(J, S) -o seen(J, S).
+  %% a guest and a free seat: seated.
+  take [dyn] : seat_free(S) * guest(S) -o seat_taken(S) * seated(S).
+  %% the seated leave: the seat is free.
+  leave [dyn] : seat_taken(S) * seated(S) -o seat_free(S).
+  %% a call where no seat is free: answered.
+  note [dyn] : ~seat_free(S) * call(S) -o answered(S).
+}

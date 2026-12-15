@@ -80,11 +80,13 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      rule's and a link's, refused on a pred)
     bwd         ::= "bwd" ident [sigargs] "."
     sigargs     ::= "(" ident ("," ident)* ")"
-    family      ::= "family" ident "(" ident+ ")" "."
+    family      ::= "family" ident [over] "(" ident+ ")" "."
+    over        ::= "(" ident ("," ident)* ")"   (the types it is over, as a
+                     pred's; §5a, 2026-12-16)
                      (only when followed by ident "(" — else
                      `family` is an identifier; the closure
                      declarations, §5a)
-    invariant   ::= "invariant" ident "(" ident+ ")" ":" num "."
+    invariant   ::= "invariant" ident [over] "(" ident+ ")" ":" num "."
                      (likewise; num is a whole number of tokens)
     interface   ::= "interface" ident "(" ident ")" ":" ident+ "."
                      (likewise an identifier elsewhere; spec 21 §4)
@@ -351,6 +353,23 @@ REPL at `lint` and by `python -m metis.lint` against the file's
 interface check I5 (spec/15 §3, a resource's Δ(p) + Σ Δ(held) = 0)
 generalized from resources to any declared sum.
 
+**Over types (2026-12-16).** `family NAME(t, u) (p q).` and
+`invariant NAME(t, u) (p q) : N.` hold per tuple: at each tuple of
+(t, u) that holds a member, exactly one member (the family) or the sum
+N (the invariant). A tuple that holds no member has no row: the host
+publishes a family only where something is (a device of the kind, a
+place with one), and an invariant's sum per tuple is kept, so a tuple
+with none holds none ever. Every member is declared over exactly
+(t, u), else `family-member-signature` / `invariant-member-signature`
+(error). `invariant-broken` is per tuple: the members' atoms of a rule
+grouped by their arguments as written, each group's delta 0 (data
+`tuple`); `invariant-init` is per tuple held (data `tuple`); metispy
+`trace families` checks exactly one member per tuple that holds one,
+per tick. The form without types is unchanged: one member predicate
+overall, members of any arities. That is why the types are stated, not
+read off the members: a family whose members happened to share their
+arguments would otherwise change meaning.
+
 Both declarations are static assertions, not semantics: they are not
 in the canonical key (spec/03), the pretty-printer prints them in
 place, and a program with and without them has the same measure.
@@ -372,16 +391,20 @@ keeps `~p` (parse (pretty a) = a); the source key of a unit, which is
 over its text, is the only place the two spellings differ. No runtime
 change; metispy mirrors it (`metis.lang.compiler.negate_pairs`).
 
-Exact only when neither member takes arguments: a pair holds one member
-PREDICATE, not one per argument (metispy `trace families` counts any
-atom of a member; an invariant counts every ground atom), so `~p(a)`
-would not be `$q(a)` — `p(b)` may be the one that holds. A pair over
-arguments would need exclusivity per argument tuple, which neither
-declaration states.
+A pair over types (§5a) holds one member per tuple, so `~p(X, a)` is
+`$q(X, a)`, its arguments passed through, as many as the pair's types.
+At a tuple holding no member neither holds, and `~p` does not fire
+there: it reads "the other member holds", not "p is absent". A pair
+over no types holds one member PREDICATE overall (metispy `trace
+families` counts any atom of a member; an invariant counts every ground
+atom), so there `~p` is exact only when neither member takes
+arguments: `~p(a)` would not be `$q(a)` — `p(b)` may be the one that
+holds.
 
 `negation-not-pair` (error, at the rule): a `~p` that names no one
 partner. Its words say which: a family or invariant with other than two
-members, an invariant whose sum is not 1, a pair whose members take
+members, an invariant whose sum is not 1, a pair over no types whose
+members take arguments, a pair over types read with another number of
 arguments, p in two pairs with different partners, or p in no pair. The
 parser refuses `~$p` (`~` already reads) and `~X : t` (a type premise is
 no predicate). ci gate 34 (corpus/negation); D2 row diag_negation.llp.

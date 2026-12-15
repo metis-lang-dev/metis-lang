@@ -23,10 +23,12 @@ extends-no-base error compile
 decl-duplicate error compile
 mark-name-unknown error compile
 family-member-unknown error compile
+family-member-signature error compile
 family-produced error compile
 negation-not-pair error compile
 family-unread warning compile
 invariant-member-unknown error compile
+invariant-member-signature error compile
 invariant-broken error compile
 type-unknown error compile
 type-abstract warning compile

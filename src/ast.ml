@@ -57,9 +57,11 @@ type decl =
   | DLink of link_d
   | DFact of atom
   | DHorn of atom * atom list
-  | DFamily of string * string list
+  | DFamily of string * string list * string list
+      (* ... and the types it is over: [] holds one member predicate overall; `family NAME(t, u) (p q).`
+         one member per tuple of t x u, each member declared over exactly (t, u) (spec/00 §5a) *)
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
-  | DInvariant of string * string list * int
+  | DInvariant of string * string list * int * string list   (* ... and its types: the sum per tuple *)
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
   | DInterface of string * string * string list * (string * string) list   (* ... and the marks: p is `one`, or `may` *)
       (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
@@ -156,6 +158,11 @@ let marks_text marks =
   String.concat "" (List.map (fun (m, args) ->
       if args = [] then " @" ^ m else Printf.sprintf " @%s(%s)" m (String.concat "," args)) marks)
 
+(* a family's or an invariant's types, as a pred's: "(job, place)", or "" *)
+let over_str = function
+  | [] -> ""
+  | ts -> "(" ^ String.concat ", " ts ^ ")"
+
 let decl_line = function
   | DInclude (p, h) -> Printf.sprintf "include \"%s\"%s." p (hiding_str h)
   | DType (n, cs, k) ->
@@ -194,10 +201,10 @@ let decl_line = function
   | DHorn (h, body) ->
     Printf.sprintf "%s :- %s." (atom_str h)
       (String.concat ", " (List.map atom_str body))
-  | DFamily (n, ms) ->
-    Printf.sprintf "family %s (%s)." n (String.concat " " ms)
-  | DInvariant (n, ms, total) ->
-    Printf.sprintf "invariant %s (%s) : %d." n (String.concat " " ms) total
+  | DFamily (n, ms, ts) ->
+    Printf.sprintf "family %s%s (%s)." n (over_str ts) (String.concat " " ms)
+  | DInvariant (n, ms, total, ts) ->
+    Printf.sprintf "invariant %s%s (%s) : %d." n (over_str ts) (String.concat " " ms) total
   | DInterface (n, t, ps, marks) ->
     Printf.sprintf "interface %s (%s) : %s." n t
       (String.concat " " (List.map (fun p -> match List.assoc_opt p marks with

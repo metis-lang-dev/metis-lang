@@ -395,7 +395,7 @@ A rule name in two stages is `rule-duplicate` too (dup-rule-names step 4): "rule
 
 ## Amendment (2026-11-02, the closure declarations and the lint phase; spec/00 §5a, patterns CHECKS.md)
 
-Five compile codes for `family` and `invariant`, D2 row diag_closure.llp: `family-member-unknown` (error), `family-produced` (error, located at the rule), `family-unread` (warning), `invariant-member-unknown` (error), `invariant-broken` (error, located at the rule; data `delta` as `+1`/`-1`). One compile code for `~p` (spec/00 §5b, 2026-12-16), D2 row diag_negation.llp: `negation-not-pair` (error, located at the rule; data `rule`, `pred`; its text names why there is no partner).
+Five compile codes for `family` and `invariant`, D2 row diag_closure.llp: `family-member-unknown` (error), `family-produced` (error, located at the rule), `family-unread` (warning), `invariant-member-unknown` (error), `invariant-broken` (error, located at the rule; data `delta` as `+1`/`-1`). One compile code for `~p` (spec/00 §5b, 2026-12-16), D2 row diag_negation.llp: `negation-not-pair` (error, located at the rule; data `rule`, `pred`; its text names why there is no partner). Two for a family or an invariant over types (spec/00 §5a, 2026-12-16), D2 row diag_tuples.llp: `family-member-signature` and `invariant-member-signature` (error; data the member, `types`, `declared`); `invariant-broken` and `invariant-init` carry `tuple` when per tuple.
 
 `invariant-init` (error, runtime): the init half, spoken by the REPL's `lint` and `python -m metis.lint`; data `invariant, members, total, held`.
 

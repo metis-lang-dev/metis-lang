@@ -1,0 +1,38 @@
+% a pair over types (spec/00 §5a, §5b), ci gate 34: every way it is
+% refused. Its members over other types: an arity (a1), a type (b2), an
+% invariant's member (c2). An invariant's sum moved at one tuple and not
+% the other (move: d1(S) for d2(T)). ~ with other than the pair's number of
+% arguments (~g1(J), ~g2). Every member is read, so nothing is unread.
+catalog negation-tuples-refused 1.
+layers (dyn).
+stages (act).
+type job {wash dry}.
+type place {here hall}.
+namespace m produce (dyn).
+pred a1(job) : m.
+pred b1(job, place) : m.
+pred a2(job) : m.
+pred b2(place) : m.
+pred c1(place) : m.
+pred c2(job) : m.
+pred d1(place) : m.
+pred d2(place) : m.
+pred g1(job, place) : m.
+pred g2(job, place) : m.
+pred go(place) : m.
+pred done : m.
+family arity(job) (a1 b1).
+family typed(job) (a2 b2).
+invariant sig(place) (c1 c2) : 1.
+invariant tuple(place) (d1 d2) : 1.
+family going(job, place) (g1 g2).
+stage act {
+  %% every family read.
+  reads [dyn] : $a1(J) * $a2(J) * $g1(J, S) -o done.
+  %% one place's d1 becomes another's d2.
+  move [dyn] : d1(S) * go(T) -o d2(T).
+  %% one argument where the pair has two.
+  short [dyn] : ~g1(J) * go(S) -o done.
+  %% none.
+  none [dyn] : ~g2 * go(S) -o done.
+}

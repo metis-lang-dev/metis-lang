@@ -424,16 +424,34 @@ let parse ?(file = "") text =
             atoms. Elsewhere `family` and `invariant` stay identifiers. *)
          named ();
          let cname = expect_ident p in
-         let members = name_list_paren p in
+         (* `NAME(t, u) (p q)`: the first list, a second following, is the
+            types it is over (one member per tuple), comma-separated as a
+            pred's; else it is the members *)
+         let first =
+           punct p '(';
+           let commas = ref false in
+           let rec go acc = match peek p with
+             | Some (Punct ')') -> ignore (next p); List.rev acc
+             | Some (Punct ',') -> ignore (next p); commas := true; go acc
+             | _ -> go (expect_ident p :: acc) in
+           let l = go [] in (l, !commas) in
+         let over, members =
+           if peek p = Some (Punct '(') then begin
+             if fst first = [] then fail "%s %s: over no types: write %s %s (p q)." v cname v cname;
+             (fst first, name_list_paren p)
+           end else begin
+             if snd first then fail "%s %s: its members are space-separated: (p q)" v cname;
+             ([], fst first)
+           end in
          if members = [] then fail "%s %s: an empty member list" v cname;
          if v = "family" then begin
-           punct p '.'; add (DFamily (cname, members))
+           punct p '.'; add (DFamily (cname, members, over))
          end else begin
            punct p ':';
            let total = expect_num p in
            if total = "" || not (String.for_all (fun c -> c >= '0' && c <= '9') total) then
              fail "invariant %s: the sum is a whole number of tokens, got '%s'" cname total;
-           punct p '.'; add (DInvariant (cname, members, int_of_string total))
+           punct p '.'; add (DInvariant (cname, members, int_of_string total, over))
          end
        | "interface"
          when (match peek ~k:1 p with Some (Ident _) -> true | _ -> false)

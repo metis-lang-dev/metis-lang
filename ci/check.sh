@@ -139,6 +139,7 @@ diag_runs() {
     "$ROOT/src/metisc" "$1" diag_abstract.llp
     "$ROOT/src/metisc" "$1" diag_closure.llp
     "$ROOT/src/metisc" "$1" diag_negation.llp
+    "$ROOT/src/metisc" "$1" diag_tuples.llp
     "$ROOT/src/metisc" "$1" diag_types.llp
     "$ROOT/src/metisc" "$1" diag_types_pack.llp --base diag_types_base.llp
     "$ROOT/src/metisc" "$1" diag_interface.llp
@@ -919,31 +920,38 @@ echo "PRUNE a member not given: the program written without it; given: the progr
 
 echo "== 34. ~p, the other member of a pair (spec/00 §5b): sugar at the source, nothing of it in the program"
 # corpus/negation: sugar.llp and hand.llp are one program, the second with each ~p written $q by hand; pack.llp over
-# base.llp reads the base's pairs, pack_hand.llp the same by hand. Equal: the canonical key, the IR and the seeded
+# base.llp reads the base's pairs, pack_hand.llp the same by hand; tuples.llp reads pairs over types (spec/00 §5a),
+# ~p(X, Y) as $q(X, Y), tuples_hand.llp the same by hand. Equal: the canonical key, the IR and the seeded
 # traces (the manifest, case names masked), the ground wire, the rule wire, the sidecar and the lint. The pretty
 # printer keeps ~ (roundtrip). CONTROL: a ~ read as the member itself ($lit for ~lit) is another program. Refused:
-# every way a ~ names no pair (refusals.llp, its golden), ~$p, ~ over a type premise and ~ in a head (the parser).
+# every way a ~ names no pair (refusals.llp, its golden), ~$p, ~ over a type premise and ~ in a head (the parser);
+# a pair over types: its members over other types, its sum moved at one tuple, ~ with another number of arguments
+# (tuples_refused.llp); its init holding other than the sum at a tuple that holds a member (tuples_init.llp, --lint).
 ( cd "$ROOT/corpus/negation"
   M="$ROOT/src/metisc"
   "$M" --roundtrip manifest.txt > /dev/null || { echo "negation: roundtrip"; exit 1; }
   "$M" --keys manifest.txt > "$WORK/neg_keys.txt" 2>&1
-  for p in "sugar hand" "pack pack-hand"; do
+  for p in "sugar hand" "pack pack-hand" "tuples tuples-hand"; do
     set -- $p
     a=$(awk -v c="$1" '$1=="K" && $2==c {print $3}' "$WORK/neg_keys.txt")
     b=$(awk -v c="$2" '$1=="K" && $2==c {print $3}' "$WORK/neg_keys.txt")
     [ -n "$a" ] && [ "$a" = "$b" ] || { echo "negation: key $1 != $2"; exit 1; }
   done
   "$M" manifest.txt > "$WORK/neg_ir.txt"
-  for c in sugar hand pack pack-hand; do
+  for c in sugar hand pack pack-hand tuples tuples-hand; do
     awk -v c="$c" '$1=="C" {f = ($2==c)} f' "$WORK/neg_ir.txt" | sed "s/\b$c\b/CASE/g" > "$WORK/neg_ir_$c.txt"
   done
   cmp "$WORK/neg_ir_sugar.txt" "$WORK/neg_ir_hand.txt" || { echo "negation: IR sugar != hand"; exit 1; }
   cmp "$WORK/neg_ir_pack.txt" "$WORK/neg_ir_pack-hand.txt" || { echo "negation: IR pack != pack-hand"; exit 1; }
+  cmp "$WORK/neg_ir_tuples.txt" "$WORK/neg_ir_tuples-hand.txt" || { echo "negation: IR tuples != tuples-hand"; exit 1; }
   [ "$(wc -l < "$WORK/neg_ir_sugar.txt")" -gt 50 ] || { echo "negation: IR: nothing compared"; exit 1; }
   for flag in --wire --rules --sidecar --lint; do
-    "$M" $flag sugar.llp 2>&1 | sed 's/sugar/CASE/g' > "$WORK/neg_s.out"
-    "$M" $flag hand.llp 2>&1 | sed 's/hand/CASE/g' > "$WORK/neg_h.out"
-    cmp "$WORK/neg_s.out" "$WORK/neg_h.out" || { echo "negation: $flag sugar != hand"; exit 1; }
+    for p in "sugar hand" "tuples tuples_hand"; do
+      set -- $p
+      "$M" $flag "$1.llp" 2>&1 | sed "s/$2/CASE/g; s/$1/CASE/g" > "$WORK/neg_s.out"
+      "$M" $flag "$2.llp" 2>&1 | sed "s/$2/CASE/g; s/$1/CASE/g" > "$WORK/neg_h.out"
+      cmp "$WORK/neg_s.out" "$WORK/neg_h.out" || { echo "negation: $flag $1 != $2"; exit 1; }
+    done
   done
   sed 's/~lit/$lit/' sugar.llp > "$WORK/neg_control.llp" && cp pairs.llp "$WORK/"
   "$M" --wire sugar.llp > "$WORK/neg_s.out"
@@ -953,6 +961,8 @@ echo "== 34. ~p, the other member of a pair (spec/00 §5b): sugar at the source,
   for f in parse_dollar.llp parse_type.llp parse_head.llp; do
     "$M" "$f" >> "$WORK/neg_refusals.txt" 2>&1 && { echo "negation: $f parsed"; exit 1; }
   done
+  "$M" tuples_refused.llp >> "$WORK/neg_refusals.txt" 2>&1 && { echo "negation: tuples_refused.llp compiled"; exit 1; }
+  "$M" --lint tuples_init.llp 2>&1 | grep -A2 '^error' >> "$WORK/neg_refusals.txt"
   diff -u "$ROOT/corpus/goldens/negation_refusals.txt" "$WORK/neg_refusals.txt" || exit 1
   true ) || exit 1
 echo "NEGATION ~p: one program with \$q by hand (key, IR, traces, wires, sidecar, lint), a pack's over its base's pairs; CONTROL: ~p read as \$p differs; every non-pair refused with its words"

@@ -1,9 +1,18 @@
 refusals.llp:45: ~x: family xyz has 3 members, not two: no one member is the other
 refusals.llp:47: ~s: invariant stw has 3 members, not two: no one member is the other
 refusals.llp:49: ~u: invariant uv sums to 2, not 1: both members may hold, or neither
-refusals.llp:51: ~g(T): 'g' and 'h' are a pair, but a pair holds one member, not one per argument: ~g(T) is not $h(T)
+refusals.llp:51: ~g(T): 'g' and 'h' are a pair over no types, one member overall, not one per argument: ~g(T) is not $h(T); declare the pair over its types to read it per tuple
 refusals.llp:53: ~p: 'p' is in pairs with 'q' and 'r': ~ names no one member
 refusals.llp:55: ~lonely: 'lonely' is in no family or invariant of two members: declare the pair it is one of
 parse error: 12:15: ~ reads the other member of a pair: write ~p, not ~$p
 parse error: 10:15: ~ takes a predicate's atom, not a type premise
 parse error: 12:23: ~p is read only in a rule's premise (spec/00 §5b)
+tuples_refused.llp:35: ~g1(J): 'g1' and 'g2' are a pair over (job, place): ~g1 takes 2 argument(s)
+tuples_refused.llp:37: ~g2: 'g2' and 'g1' are a pair over (job, place): ~g2 takes 2 argument(s)
+tuples_refused.llp:24: family arity(job): 'b1' is declared over (job, place): one member per tuple needs each over the same types
+tuples_refused.llp:25: family typed(job): 'b2' is declared over (place): one member per tuple needs each over the same types
+tuples_refused.llp:26: invariant sig(place): 'c2' is declared over (job): one member per tuple needs each over the same types
+tuples_refused.llp:33: move: moves the sum of invariant tuple at (S) by -1
+error invariant-init (invariant/seat)
+  invariant seat(place) (seat_free seat_taken) : 1.
+  -> make the init hold exactly 1 token(s) over seat_free seat_taken at (here) (it holds 2), or change the declared sum of seat

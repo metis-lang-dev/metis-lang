@@ -1,0 +1,21 @@
+% D2 fixture (spec 08), a family or an invariant over types (spec/00
+% §5a): one member per tuple, so each member is declared over exactly the
+% types. going's still is over (job) alone (family-member-signature);
+% seat's taken over (job) (invariant-member-signature). The rest is clean.
+catalog diag-tuples 1.
+layers (dyn).
+stages (act).
+type job {wash dry}.
+type place {here hall}.
+namespace m produce (dyn).
+pred going_on(job, place) : m.
+pred still(job) : m.
+pred free(place) : m.
+pred taken(job) : m.
+pred done : m.
+family going(job, place) (going_on still).
+invariant seat(place) (free taken) : 1.
+stage act {
+  %% a job going on: done.
+  reads [dyn] : $going_on(J, S) -o done.
+}

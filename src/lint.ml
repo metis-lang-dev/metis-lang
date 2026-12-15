@@ -219,7 +219,7 @@ let lint (cat : Ast.catalog) (k : Catalog.t) ~text ?manifest ?path () =
   let (supplied, taken) = manifest_exempt manifest in
   let inits = init_preds text in
   let bwd = k.Catalog.k_bwd in
-  let family_members = List.concat_map snd k.Catalog.k_families in
+  let family_members = List.concat_map (fun (_, ms, _) -> ms) k.Catalog.k_families in
   let decl_locs = List.combine cat.cdecls cat.cdecl_locs in
   (* name -> args, the last declaration winning (metispy's dict) *)
   let sigs = Hashtbl.create 32 in
@@ -339,7 +339,7 @@ let lint (cat : Ast.catalog) (k : Catalog.t) ~text ?manifest ?path () =
                if List.mem a.pred belief then Some a.pred else None) body)))
     clauses;
   (* enter-equals-hold *)
-  let in_family p = List.exists (fun (_, ms) -> List.mem p ms) k.Catalog.k_families in
+  let in_family p = List.exists (fun (_, ms, _) -> List.mem p ms) k.Catalog.k_families in
   let acts = List.filter (fun (stage, _, _, _, head, _, _, _) ->
       stage <> "qui" && List.for_all (fun (a : atom) -> a.pred = "one") head) clauses in
   List.iter (fun (stage, name, _, body, _, line, doc, l) ->
@@ -378,19 +378,39 @@ let lint (cat : Ast.catalog) (k : Catalog.t) ~text ?manifest ?path () =
   !out
 
 let invariant_init (k : Catalog.t) counts =
-  List.filter_map (fun (name, members, total) ->
-      let held = List.fold_left (fun acc (atom, n) ->
-          let pred = match String.index_opt atom '(' with
-            | Some i -> String.sub atom 0 i | None -> atom in
-          if List.mem pred members then acc + n else acc) 0 counts in
-      if held <> total then
-        Some (Diag.make "invariant-init"
-                (Printf.sprintf "invariant %s: the state holds %d token(s) over %s, declared %d"
-                   name held (String.concat " " members) total)
-                { Diag.s_loc = { Diag.file = ""; line = 0; col = 0; decl = "invariant/" ^ name };
-                  s_subject = [ Printf.sprintf "invariant %s (%s) : %d." name (String.concat " " members) total ];
-                  s_context = []; s_layers = "" }
-                [ ("invariant", name); ("members", String.concat " " members);
-                  ("total", string_of_int total); ("held", string_of_int held) ])
-      else None)
+  (* the init holds the declared sum over the members: overall, or, for an
+     invariant over types (spec/00 §5a), at each tuple the state holds a
+     member at (a tuple holding none holds none ever: the sum per tuple is
+     kept, so its rows are where something is, as a family's are) *)
+  let split atom = match String.index_opt atom '(' with
+    | Some i -> (String.sub atom 0 i,
+                 String.sub atom (i + 1) (String.length atom - i - 2))
+    | None -> (atom, "") in
+  List.concat_map (fun (name, members, total, over) ->
+      let subject = Printf.sprintf "invariant %s%s (%s) : %d." name (Ast.over_str over)
+          (String.concat " " members) total in
+      let finding held tuple =
+        let at = if tuple = "" then "" else Printf.sprintf " at (%s)" tuple in
+        Diag.make "invariant-init"
+          (Printf.sprintf "invariant %s: the state holds %d token(s) over %s%s, declared %d"
+             name held (String.concat " " members) at total)
+          { Diag.s_loc = { Diag.file = ""; line = 0; col = 0; decl = "invariant/" ^ name };
+            s_subject = [ subject ]; s_context = []; s_layers = "" }
+          ([ ("invariant", name); ("members", String.concat " " members);
+             ("total", string_of_int total); ("held", string_of_int held) ]
+           @ (if tuple = "" then [] else [ ("tuple", tuple) ])) in
+      let held_at tuple = List.fold_left (fun acc (atom, n) ->
+          let (pred, args) = split atom in
+          if List.mem pred members && (over = [] || args = tuple) then acc + n else acc) 0 counts in
+      if over = [] then
+        (let held = held_at "" in if held <> total then [ finding held "" ] else [])
+      else begin
+        let tuples = List.fold_left (fun acc (atom, n) ->
+            let (pred, args) = split atom in
+            if n > 0 && List.mem pred members && not (List.mem args acc) then acc @ [ args ] else acc)
+            [] counts in
+        List.filter_map (fun t ->
+            let held = held_at t in
+            if held <> total then Some (finding held t) else None) tuples
+      end)
     k.Catalog.k_invariants

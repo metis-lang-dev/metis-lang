@@ -41,3 +41,39 @@ init job 1
 steps 4
 seeds 3
 end
+case tuples
+llp tuples.llp
+init going_on(wash,hall) 1
+init still(wash,here) 1
+init going_on(dry,here) 1
+init still(dry,hall) 1
+init wanted(wash,here) 1
+init wanted(dry,here) 1
+init check(wash,hall) 1
+init check(dry,hall) 1
+init seat_free(here) 1
+init seat_free(hall) 1
+init guest(here) 1
+init call(hall) 1
+init call(here) 1
+steps 4
+seeds 3
+end
+case tuples-hand
+llp tuples_hand.llp
+init going_on(wash,hall) 1
+init still(wash,here) 1
+init going_on(dry,here) 1
+init still(dry,hall) 1
+init wanted(wash,here) 1
+init wanted(dry,here) 1
+init check(wash,hall) 1
+init check(dry,hall) 1
+init seat_free(here) 1
+init seat_free(hall) 1
+init guest(here) 1
+init call(hall) 1
+init call(here) 1
+steps 4
+seeds 3
+end

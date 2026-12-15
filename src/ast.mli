@@ -60,9 +60,11 @@ type decl =
   | DLink of link_d
   | DFact of atom
   | DHorn of atom * atom list
-  | DFamily of string * string list
+  | DFamily of string * string list * string list
+      (* ... and the types it is over: [] holds one member predicate overall; `family NAME(t, u) (p q).`
+         one member per tuple of t x u, each member declared over exactly (t, u) (spec/00 §5a) *)
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
-  | DInvariant of string * string list * int
+  | DInvariant of string * string list * int * string list   (* ... and its types: the sum per tuple *)
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
   | DInterface of string * string * string list * (string * string) list
       (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
@@ -84,6 +86,7 @@ val term_str : term -> string
 val atom_str : atom -> string
 val rule_line : rule -> string
 (* one clause, canonical, no doc/indent *)
+val over_str : string list -> string
 val decl_line : decl -> string
 (* one top-level decl, canonical, no doc (not for stages) *)
 val doc_lines : string -> string

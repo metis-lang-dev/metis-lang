@@ -281,6 +281,12 @@ error negation-not-pair @ diag_negation.llp:19:3 (act/none)
   | pred done : m.
   | namespace m produce (dyn).
   -> write the premise lonely reads in none as itself (with $), or declare the two-member family or invariant (sum 1, no arguments) it is one of: ~p is $q only for a pair
+error family-member-signature @ diag_tuples.llp:16:8 (family/going)
+  family going(job, place) (going_on still).
+  -> declare still over (job, place), as family going is, or take it out: one member per tuple needs each over the same types (it is over (job))
+error invariant-member-signature @ diag_tuples.llp:17:11 (invariant/seat)
+  invariant seat(place) (free taken) : 1.
+  -> declare taken over (place), as invariant seat is, or take it out: a sum per tuple needs each member over the same types (it is over (job))
 error type-parent @ diag_types.llp:5:6 (type/a)
   type a < nowhere {x}.
   -> a subtype stands under one declared type: declare nowhere, or take a out from under it
