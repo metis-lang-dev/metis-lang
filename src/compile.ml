@@ -781,20 +781,6 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
         let said = List.exists (fun (a : atom) -> a.pred = ":" ^ ty && a.terms = [ TVar v ]) body in
         if wider && not said then [ (":" ^ ty, [ v ]) ] else [])
       (infer_vars ~emit:(fun _ _ _ -> ()) "" atoms !sigs findings) in
-  (* a static row knows a run-time member by its type only: a head that holds
-     one variable at two open positions would say two members are the same *)
-  let same_member emit (h : atom) =
-    match List.assoc_opt h.pred !sigs with
-    | Some s when List.length s = List.length h.terms ->
-      let open_vars = List.filter_map (fun (t, ty) -> match t with
-          | TVar v when Catalog.is_open tree ty -> Some (v, ty) | _ -> None)
-          (List.combine h.terms s) in
-      List.iteri (fun i (v, ty) ->
-          if List.exists (fun (w, _) -> w = v) (List.filteri (fun j _ -> j < i) open_vars) then
-            emit "static-same-member"
-              (Printf.sprintf "%s: %s stands twice where members arrive at run time" (atom_str h) v)
-              [ ("var", v); ("type", ty) ]) open_vars
-    | _ -> () in
   List.iter2 (fun d dloc -> match d with
       | DFact a ->
         let fsrc = src_of dloc ("fact/" ^ a.pred) "" (decl_line d) [a] in
@@ -819,7 +805,6 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
           let vs = List.sort_uniq compare
               (List.filter_map (function
                    | TVar v -> Some v | TConst _ -> None) a.terms) in
-          same_member emit a;
           add_horn ~src:fsrc
             { h_head = pattern a; h_body = narrowed a []; h_vars = vs }
         end
@@ -834,7 +819,6 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                      | TVar v -> Some v | TConst _ -> None) a.terms)
                (h :: body)) in
         type_atoms (emitter hsrc) (h :: body);
-        same_member (emitter hsrc) h;
         add_horn ~src:hsrc
           { h_head = pattern h; h_body = List.map pattern body @ narrowed h body;
             h_vars = vs }

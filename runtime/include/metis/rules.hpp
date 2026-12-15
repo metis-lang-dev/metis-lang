@@ -137,6 +137,8 @@ struct ConstsHash {
 class GuardTable {
   public:
     std::vector<std::vector<Const>> rows;
+    // a row's cells that name the member of an earlier one, (position, that one); in `rows` they read `*t` as it does
+    std::unordered_map<int, std::vector<std::pair<int, int>>> same;
 
     // the rows that agree with `key` at the positions of `mask`; they stay
     // where they are while other calls index the table anew
@@ -219,8 +221,14 @@ inline bool read_rule_record(const std::string& tag, std::istringstream& ls, Rul
         rs.tables[table];
     } else if (tag == "h") {
         std::vector<Const> row;
-        while (ls >> tok) row.push_back(rs.consts.get(tok));
-        rs.tables.at(table).rows.push_back(std::move(row));
+        GuardTable& t = rs.tables.at(table);
+        while (ls >> tok) {
+            if (tok[0] != '=') { row.push_back(rs.consts.get(tok)); continue; }
+            const int of = std::stoi(tok.substr(1)) - 1;
+            t.same[static_cast<int>(t.rows.size())].emplace_back(static_cast<int>(row.size()), of);
+            row.push_back(row.at(of));
+        }
+        t.rows.push_back(std::move(row));
     } else if (tag == "A") {            // an atom with its one variable
         Brought b;
         ls >> tok >> b.n;
@@ -559,35 +567,47 @@ class Matcher {
     }
 
     // a row's cells against a guard's: a cell `*t` is every run-time member
-    // of t, the bound one or each in turn
+    // of t, the bound one or each in turn; a cell of `same` is the one its earlier cell took
     void join_row(int rule, const Pattern& g, const std::vector<Const>& row, size_t at, size_t next,
-                  std::vector<int>& out) {
+                  std::vector<int>& out, const std::vector<std::pair<int, int>>* same) {
         const Rule& r = rs_.rules[rule];
         if (at == row.size()) return join_guards(rule, next, out);
         const Term& t = g.args[at];
         if (!t.var) {                // by the index already
-            return join_row(rule, g, row, at + 1, next, out);
+            return join_row(rule, g, row, at + 1, next, out, same);
         }
+        if (same)
+            for (const auto& [here, of] : *same)
+                if (here == static_cast<int>(at)) return join_same(rule, g, row, at, next, out, same, value(g.args[of]));
         Const& b = bind_[t.id];
         const int type = r.types[t.id];
         if (b != kFree) {            // bound before the guard, or by an earlier cell of it
             if (rs_.types.row_name(type, b) == row[at])
-                join_row(rule, g, row, at + 1, next, out);
+                join_row(rule, g, row, at + 1, next, out, same);
             return;
         }
         auto any = rs_.any.find(row[at]);
         if (any == rs_.any.end()) {
             if (!rs_.types.has(type, row[at])) return;
             b = row[at];
-            join_row(rule, g, row, at + 1, next, out);
+            join_row(rule, g, row, at + 1, next, out, same);
         } else {
             for (Const c : arrived_in(any->second))
                 if (rs_.types.arrived.at(c) == any->second && rs_.types.has(type, c)) {
                     bind_[t.id] = c;
-                    join_row(rule, g, row, at + 1, next, out);
+                    join_row(rule, g, row, at + 1, next, out, same);
                 }
         }
         bind_[t.id] = kFree;
+    }
+    void join_same(int rule, const Pattern& g, const std::vector<Const>& row, size_t at, size_t next,
+                   std::vector<int>& out, const std::vector<std::pair<int, int>>* same, Const c) {
+        const uint32_t v = g.args[at].id;
+        const Const was = bind_[v];
+        if (was == kFree ? !rs_.types.has(rs_.rules[rule].types[v], c) : was != c) return;
+        bind_[v] = c;
+        join_row(rule, g, row, at + 1, next, out, same);
+        bind_[v] = was;
     }
 
     // the run-time members of a type and of those under it
@@ -627,7 +647,10 @@ class Matcher {
             key_.push_back(t.var ? rs_.types.row_name(r.types[t.id], c) : c);
         }
         GuardTable& table = rs_.tables.at(g->pred);
-        for (int row : table.find(mask, key_)) join_row(rule, *g, table.rows[row], 0, at + 1, out);
+        for (int row : table.find(mask, key_)) {
+            const auto same = table.same.find(row);
+            join_row(rule, *g, table.rows[row], 0, at + 1, out, same == table.same.end() ? nullptr : &same->second);
+        }
         std::swap(guards_[at], guards_[next]);
     }
 

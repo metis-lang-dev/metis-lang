@@ -48,7 +48,6 @@ let registry = [
   ("type-unknown", ("error", "compile"));
   ("type-abstract", ("warning", "compile"));
   ("type-parent", ("error", "compile"));
-  ("static-same-member", ("error", "compile"));
   ("interface-member", ("error", "compile"));
   ("guard-cyclic", ("warning", "compile"));
   ("containment-produce", ("error", "kernel"));
@@ -182,8 +181,6 @@ let hint code data =
     String.concat "" [ "the instance that includes this file completes "; g "type"; " with `type "; g "type"; " "; "{"; "…"; "}"; ".`: ground that instance" ]
   | "type-parent" ->
     String.concat "" [ "a subtype stands under one declared type: declare "; g "parent"; ", or take "; g "type"; " out from under it" ]
-  | "static-same-member" ->
-    String.concat "" [ "the members of "; g "type"; " arrive at run time, so a static predicate knows them by type only: compare them in a rule (a shared variable, or X <> Y)" ]
   | "guard-cyclic" ->
     String.concat "" [ "a guard over all of "; "{"; g "vars"; "}"; ", or a precomputed table, makes it acyclic; the program is still correct" ]
   | "pred-undeclared" ->

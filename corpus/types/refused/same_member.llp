@@ -1,8 +1,0 @@
-% refused: X stands twice where members arrive at run time
-catalog same_member 1.
-layers (dyn).
-stages (act).
-namespace w produce (dyn).
-type a open.
-bwd eq(a, a).
-eq(X, X).

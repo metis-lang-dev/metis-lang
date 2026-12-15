@@ -169,14 +169,20 @@ int main(int argc, char** argv) {
                 walks, same.tiers, same.events, fired.size(), tg / std::max(compared, 1L), tr / std::max(compared, 1L), worst,
                 rules.program().program.events.size(), rss_kb());
 
-    // members that come and go while the matcher remembers what it found, against one that looks anew each time
+    // members that come and go while the matcher remembers what it found, against one that never saw anything before
     if (!arriving.empty()) {
-        Live anew(load(argv[2]));
-        Compare alike{anew, rules};
+        long alike = 0;
+        auto remembered = [&] {
+            Live anew(load(argv[2]));
+            anew.restore(rules.snapshot());
+            Compare now{anew, rules};
+            now("remembered", anew.enabled(), rules.enabled());
+            alike += now.events;
+        };
         std::string nobody = "metis-live 1\nstage " + stages[0] + "\nquiet -\nrng 1\nfired 0\n";
         rules.restore(nobody);
         long came = 0, went = 0;
-        for (int k = 0; k < walks * 10; ++k) {
+        for (int k = 0; k < walks * 3; ++k) {
             const auto& [t, m] = arriving[rng() % arriving.size()];
             const auto here = rules.arrived();
             if (std::find(here.begin(), here.end(), std::make_pair(t, m)) == here.end()) {
@@ -192,15 +198,14 @@ int main(int argc, char** argv) {
                 try { rules.leave(m); ++went; } catch (const std::invalid_argument&) {}   // it brought something
             }
             try { rules.apply({"+" + pool[rng() % pool.size()]}); } catch (const std::invalid_argument&) {}  // of one not here
-            alike("remembered", (anew.restore(rules.snapshot()), anew.enabled()), rules.enabled());
+            remembered();
             if (rng() % 2) rules.step();
             if (rng() % 8 == 0) rules.restore(rules.snapshot());
             if (k % 50 == 49) rules.reset();
-            anew.restore(rules.snapshot());
-            alike("remembered", anew.enabled(), rules.enabled());
+            remembered();
         }
         for (const auto& [t, m] : arriving) rules.arrive(t, m);      // all here again, for what follows
-        std::printf("churn   %ld came, %ld went, %ld events enabled: the same\n", came, went, alike.events);
+        std::printf("churn   %ld came, %ld went, %ld events enabled: the same\n", came, went, alike);
     }
 
     Counts ca, cb;

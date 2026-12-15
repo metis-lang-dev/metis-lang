@@ -101,3 +101,56 @@ let rows ~clauses ~sigs ~members wanted =
               | None -> ()) c.h_body) clauses
   done;
   List.map (fun p -> (p, List.sort compare (found p all))) wanted
+
+let star t = "*" ^ t
+
+let same_cell c = c <> "" && c.[0] = '='
+
+(* A static clause can say of a run-time member its type, and that two positions hold the same one; never that two
+   differ. So what holds of two members holds of one put in both places, and a row over members to come is a pattern:
+   `*t` a member of t, `=i` the one at position i. As many members of a type as one row can hold tell every pattern
+   apart. They are named `*t`, `*t 2`, `*t 3`...; a name of the program has no space. *)
+let generic (cat : Catalog.t) wanted =
+  let tree = cat.k_tree in
+  let opened t = match List.assoc_opt t tree with Some (_, o, _) -> o | None -> false in
+  let sigs = cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types in
+  let twice (p, args) =
+    let rec go = function
+      | [] -> false
+      | (a, t) :: rest -> Catalog.is_open tree t && List.mem_assoc a rest || go rest in
+    go (List.filter (fun (a, _) -> a <> "" && a.[0] >= 'A' && a.[0] <= 'Z')
+          (List.combine args (List.assoc p sigs))) in
+  (* with no head that names a member twice, no row says it, and one of each type is enough *)
+  let some_same = List.exists (fun e -> match e.e_payload with
+      | PHorn h -> twice h.h_head | _ -> false) cat.k_entries in
+  let places t = if not some_same then 1 else
+      List.fold_left (fun n p ->
+          max n (List.length (List.filter (fun at -> under tree t at) (List.assoc p sigs)))) 1 wanted in
+  let own t cs = if not (opened t) then cs else
+      cs @ List.init (places t) (fun i -> if i = 0 then star t else Printf.sprintf "%s %d" (star t) (i + 1)) in
+  let pattern row =
+    let rec go i seen = function
+      | [] -> []
+      | c :: rest when c <> "" && c.[0] = '*' ->
+        (match List.assoc_opt c seen with
+         | Some j -> Printf.sprintf "=%d" j :: go (i + 1) seen rest
+         | None -> List.hd (String.split_on_char ' ' c) :: go (i + 1) ((c, i) :: seen) rest)
+      | c :: rest -> c :: go (i + 1) seen rest in
+    go 1 [] row in
+  (* a pattern that only says of two places what a wider one leaves open is part of it *)
+  let holder row = let a = Array.of_list row in
+    Array.mapi (fun i c -> if same_cell c then int_of_string (String.sub c 1 (String.length c - 1)) - 1 else i) a in
+  let within narrow wide =
+    let n = holder narrow and w = holder wide and nc = Array.of_list narrow and wc = Array.of_list wide in
+    let ok = ref (narrow <> wide) in
+    Array.iteri (fun i _ ->
+        if nc.(n.(i)) <> wc.(w.(i)) || n.(i) <> n.(w.(i)) then ok := false) nc;
+    !ok in
+  let widest rows =
+    let by = Hashtbl.create 64 in                  (* only rows alike but for who is the same can hold each other *)
+    let shape row = let h = holder row and a = Array.of_list row in Array.to_list (Array.map (fun j -> a.(j)) h) in
+    List.iter (fun r -> Hashtbl.add by (shape r) r) rows;
+    List.filter (fun r -> not (List.exists (within r) (Hashtbl.find_all by (shape r)))) rows in
+  List.map (fun (p, rs) ->
+      (p, if not some_same then rs else widest (List.sort_uniq compare (List.map pattern rs))))
+    (rows ~clauses:(static_world ~own cat) ~sigs ~members:(members ~own tree) wanted)

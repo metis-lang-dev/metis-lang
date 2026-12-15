@@ -1,6 +1,6 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 
-let star t = "*" ^ t
+let star = Tables.star
 
 (* each interface with what has not the rows it asks for: (interface, its type, the type, constant or `*type`,
    predicate, how many rows): none, or more than one where it asks for `one` *)
@@ -9,9 +9,7 @@ let wrong (cat : Catalog.t) =
     let tree = cat.k_tree in
     let own t cs = match List.assoc_opt t tree with
       | Some (_, true, _) -> cs @ [ star t ] | _ -> cs in
-    let tables = Tables.rows ~clauses:(Catalog.static_world ~own cat)
-        ~sigs:(cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types)
-        ~members:(Catalog.members ~own tree)
+    let tables = Tables.generic cat
         (List.sort_uniq compare (List.concat_map (fun (_, _, ps, _) -> ps) cat.k_interfaces)) in
     List.concat_map (fun (name, top, preds, marks) ->
         let has = List.map (fun p ->

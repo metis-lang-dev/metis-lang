@@ -131,8 +131,8 @@ inline LoadedProgram load_program(std::istream& in,
         } else if (tag == "M") {
             int version = 0;
             ls >> version;
-            if (version != 1) {
-                lp.error = "rule wire version " + std::to_string(version) + ": this runtime reads 1";
+            if (version != 1 && version != 2) {
+                lp.error = "rule wire version " + std::to_string(version) + ": this runtime reads 1 and 2";
                 return lp;
             }
             lp.rules = std::make_unique<RuleSet>();

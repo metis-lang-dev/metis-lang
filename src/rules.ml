@@ -14,16 +14,16 @@ let refuse (cat : Catalog.t) =
       | [] -> ()
       | fs -> raise (Catalog.Catalog_error fs)) [ Catalog.incomplete; Interfaces.check ]
 
-(* an open type has one row standing for its run-time members, `*t`: they
-   differ in nothing a static clause can say *)
-let tables (cat : Catalog.t) wanted =
-  let own t cs = match List.assoc_opt t cat.k_tree with
-    | Some (_, true, _) -> cs @ [ "*" ^ t ] | _ -> cs in
+let tables cat wanted =
   List.concat_map (fun (p, rows) ->
       Printf.sprintf "H %s" p :: List.map (fun r -> "h " ^ String.concat " " r) rows)
-    (Tables.rows ~clauses:(Catalog.static_world ~own cat)
-       ~sigs:(cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types)
-       ~members:(Catalog.members ~own cat.k_tree) wanted)
+    (Tables.generic cat wanted)
+
+(* format 2 has a cell `=i`: a reader of format 1 would take it for a constant, and refuses the file *)
+let format letter tables =
+  let same l = String.length l > 2 && String.sub l 0 2 = "h "
+               && List.exists Tables.same_cell (String.split_on_char ' ' l) in
+  letter ^ (if List.exists same tables then " 2" else " 1")
 
 let types bases (cat : Catalog.t) keep =
   List.filter_map (fun (t, (parent, opened, cs)) ->
@@ -36,12 +36,13 @@ let rows (cat : Catalog.t) =
   refuse cat;
   if cat.k_interfaces = [] then failwith "no interface is declared: it names the rows there are to write";
   let tops = List.map (fun (_, t, _, _) -> t) cat.k_interfaces in
+  let tables = tables cat (List.sort_uniq compare (List.concat_map (fun (_, _, ps, _) -> ps) cat.k_interfaces)) in
   let inside t = List.exists (fun top -> Catalog.under cat.k_tree t top) tops in
   [ Printf.sprintf "# metis rows \xe2\x80\x94 catalog %s v%d; GENERATED, do not edit." cat.k_name cat.k_version;
-    "W 1" ]
+    format "W" tables ]
   @ List.map (fun (n, t, ps, _) -> String.concat " " ("E" :: n :: t :: ps)) cat.k_interfaces
   @ types (Interfaces.bases cat) cat inside
-  @ tables cat (List.sort_uniq compare (List.concat_map (fun (_, _, ps, _) -> ps) cat.k_interfaces))
+  @ tables
 
 let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
   refuse cat;
@@ -83,11 +84,12 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
       | Catalog.PSchema s -> List.map fst s.cs_guards
       | Catalog.PLink l -> List.map fst l.ls_guards
       | Catalog.PHorn _ -> []) cat.k_entries) in
+  let tables = tables cat guarded in
   let port kind names = List.map (fun n -> Printf.sprintf "B %s %s" kind n)
       (List.sort compare names) in
   [ Printf.sprintf "# metis rule-wire artifact \xe2\x80\x94 catalog %s v%d; \
                     GENERATED, do not edit." cat.k_name cat.k_version;
-    "M 1";
+    format "M" tables;
     Printf.sprintf "N %d 0" (List.length cat.k_stages);
     "G " ^ String.concat " " cat.k_stages ]
   @ port "in" ports.p_inputs @ port "out" ports.p_outputs
@@ -95,13 +97,13 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
   @ port "weight" (List.map fst ports.p_weights)
   @ types bases cat (fun _ -> true)
   @ List.map (fun (p, _) -> "P " ^ String.concat " " (p :: List.assoc p cat.k_sigs)) cat.k_preds
-  @ tables cat guarded @ rules
+  @ tables @ rules
   @ List.map (fun (a, n) -> Printf.sprintf "A %s %d" a n) (List.sort compare (Catalog.brought cat init))
   @ [ "I" ^ String.concat "" (List.map (fun (a, n) -> Printf.sprintf " %s %d" a n)
                                 (List.sort compare start));
       Printf.sprintf "S %d" steps ]
 
-let is_rules = List.exists (fun l -> l = "M 1")
+let is_rules = List.exists (fun l -> l = "M 1" || l = "M 2")
 let file lines = if is_rules lines then "rules.wire" else "ground.wire"
 
 let key lines ~stage init =

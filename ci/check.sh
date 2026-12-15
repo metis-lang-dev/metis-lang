@@ -816,8 +816,15 @@ diff -u "$ROOT/runtime/fixtures/home.rules" "$WORK/t.rules" || { echo "types: th
 # which of two like events is named: declared members first, then those that arrived, bytewise, in every type
 "$ROOT/src/metisc" --rules "$ROOT/corpus/types/tie.llp" > "$WORK/e.rules"
 "$ROOT/src/metisc" --wire "$ROOT/corpus/types/tie.llp" --members dev=zed,bea --members lamp=abe > "$WORK/e.wire"
-"$WORK/rules_check" "$WORK/e.wire" "$WORK/e.rules" --walks 50 --member dev=zed,bea --member lamp=abe \
+"$WORK/rules_check" "$WORK/e.wire" "$WORK/e.rules" --walks 1000 --member dev=zed,bea --member lamp=abe \
   > "$WORK/e.out" 2>&1 || { cat "$WORK/e.out"; exit 1; }
+# a static head that names one member twice: the rows say `the same one`, in format 2, which an older reader refuses
+"$ROOT/src/metisc" --rules "$ROOT/corpus/types/kinds.llp" > "$WORK/k.rules"
+"$ROOT/src/metisc" --wire "$ROOT/corpus/types/kinds.llp" --members ours=v1,v2 --members thing=t1 --members class=c1 > "$WORK/k.wire"
+grep -qx 'M 2' "$WORK/k.rules" && grep -qx 'h \*ours =1' "$WORK/k.rules" && grep -qx 'M 1' "$WORK/t.rules" \
+  || { echo "types: kinds.llp"; exit 1; }
+"$WORK/rules_check" "$WORK/k.wire" "$WORK/k.rules" --walks 1000 --member ours=v1,v2 --member thing=t1 --member class=c1 \
+  > "$WORK/k.out" 2>&1 || { cat "$WORK/k.out"; exit 1; }
 "$ROOT/src/metisc" --wire "$ROOT/corpus/types/home.llp" > "$WORK/t.open" 2>&1 \
   && { echo "types: an open type was grounded"; exit 1; }
 grep -q "type 'room' is open" "$WORK/t.open" || { cat "$WORK/t.open"; exit 1; }

@@ -1,0 +1,52 @@
+% corpus/types: things of a plugin under the classes of another program, each a class to its rules (spec 21 §3). A static
+% head names a run-time member twice: what stands above itself, what matches its like, and of three the first two or
+% the last two alike.
+catalog kinds 1.
+layers (dyn).
+stages (act rest).
+type class {device light lamp fan airing} open.
+type thing < class open.
+type ours < thing open.
+namespace w produce (dyn).
+
+bwd sub_class(class, class).
+sub_class(light, device). sub_class(lamp, light). sub_class(fan, airing). sub_class(airing, device).
+% what the plugin says of each of its things, and what that makes it
+bwd is_a(thing, class).
+is_a(X, fan) :- X : ours.
+sub_class(X, K) :- is_a(X, K).
+bwd above(class, class).
+above(X, X).
+above(X, Z) :- sub_class(X, Y), above(Y, Z).
+bwd like(class, class).
+like(X, Y) :- above(X, airing), above(Y, airing).
+bwd near(thing, thing, thing).
+near(X, X, Y) :- X : ours, Y : thing.
+near(X, Y, Y) :- X : thing, Y : ours.
+bwd own_light(class, class).           % a row that two ways give: itself, and any two lights
+own_light(X, X).
+own_light(light, lamp).
+
+pred going(class) : w.
+pred asked(class) : w.
+pred pair(class, class) : w.
+pred trio(thing, thing, thing) : w.
+pred told(class, class) : w.
+pred seen(class) : w.
+
+stage act {
+  %% what was asked goes on: the very one, or one of that class
+  found [dyn] : asked(K) * $going(X) * above(X, K) -o told(X, K).
+  %% two that air
+  both [dyn] : pair(X, Y) * like(X, Y) -o seen(X).
+  %% one of two, the same or a light and its lamp
+  same [dyn] : pair(X, Y) * own_light(X, Y) -o seen(Y).
+  %% of three, two beside each other are one
+  three [dyn] : trio(X, Y, Z) * near(X, Y, Z) -o seen(Y).
+  %% one is named, the rows say the other
+  up [dyn] : seen(X) * above(X, K) * K <> X -o told(X, K).
+  %% no atom names it: the rows give it
+  itself [dyn] : told(X, K) * above(Y, K) * own_light(Y, X) -o ().
+}
+%% nothing left
+qui to_rest [dyn] : act -o rest.

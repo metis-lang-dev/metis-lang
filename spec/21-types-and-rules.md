@@ -50,9 +50,18 @@ A program that uses none of this compiles as it did, to the same events and the 
   program over them. They are the case's: the rule wire carries neither the members nor what is said of them.
 - The arrived members are part of the state: of the snapshot (`member TYPE NAME` lines) and of the program key (§6).
 - **A static row knows such a member by its type only.** `pushes(X, light, high) :- X : light.` holds of every light,
-  now or later. So a static head may not hold one variable at two positions that take run-time members
-  (`static-same-member`): it would say that two are the same, which the rows cannot. A rule can: a shared variable, or
-  `X <> Y`.
+  now or later. A row may also say that two positions hold the same member: `above(X, X).` is true of each with itself,
+  and of no two. What a row cannot say is that two differ; a rule can (`X <> Y`).
+- **A thing of one program is a thing of another's class by a row.** A program reasons over its classes; another puts an
+  open type under them and says of it what it is. All that is known of that class then holds of each member that comes,
+  and no rule names the type:
+
+      type individual < class open.               % once, beside the classes
+      bwd is_a(individual, class).
+      sub_class(X, K) :- is_a(X, K).
+
+      type my_fan < individual open.              % the other program's: two lines
+      is_a(X, airing) :- X : my_fan.
 - Where a variable of a rule, a link or a static clause ranges over an open type, there is no table of events
   (`type-open`). To ground such a program, state the members, in its case or with `metisc --wire P --members room=hall,study`. A program
   that only declares an open type, or predicates over it, grounds as ever: the type changes none of its events.
@@ -94,7 +103,7 @@ rows counted are the distinct ones the member stands in, the inherited ones incl
 verbs are in another program's terms, and no rule of either need use those rows (the rule wire has only the tables a rule
 uses). One record a line:
 
-    W 1                                       the format
+    W 1                                       the format (2: some row has a cell `=i`, §5)
     E interface type pred…                    each interface, its type, the predicates it asks for
     T type parent|- closed|open|base own…     the types under those, in declaration order
     H pred            h cell…                 the predicates' rows, sorted, as in the rule wire
@@ -105,7 +114,7 @@ A program whose rows are not complete is refused, as everywhere. It is no progra
 
 `metisc --rules P [--extension E]…` writes the program as its rules. One record a line:
 
-    M 1                                       the format
+    M 1                                       the format (2: some row has a cell `=i`)
     N stages 0        G stage…                as many, their names
     B kind port                               the ports, as in a ground wire
     T type parent|- closed|open|base own…     the tree, in declaration order
@@ -119,7 +128,10 @@ The sections of `R`, each left out when empty: `v` variable type pairs, in the v
 produced, `p` persistent, `g` static atoms; `d` the `<>` pairs; `w` port complement argument….
 
 The rows are every answer of the static predicate, computed at the build. The cell `*t` stands for every run-time member
-of `t` itself; a type under `t` has its own cell and its own rows, the inherited ones included.
+of `t` itself; a type under `t` has its own cell and its own rows, the inherited ones included. The cell `=i` is the
+member that stands at the row's position `i` (from 1), so `h *t =1` is each member of `t` with itself, where `h *t *t` is
+any two, one with itself among them. A row that another holds is left out. Only a file with such a cell is of format 2: a
+reader of format 1 would take it for a constant, and refuses the file.
 
 **Order.** The events that may fire are found by joining the rules' atoms with the state, then with the rows. They come in
 the normative order of 01-ir-spec: by canonical line within a stage's clauses, then its links. Events of one line stand by
