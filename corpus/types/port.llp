@@ -11,8 +11,10 @@ type offered < verb open.
 type own < verb open.
 bwd does(verb, deed, kind).
 bwd fits(verb).
+bwd usual(verb).
 fits(V) :- does(V, D, K), applies(D, K).
-interface offering (offered) : one does fits.
+interface offering (offered) : one does fits may usual.
 type fan_verb < offered {on off}.
 type fan_own < own {query}.
+usual(on).
 does(on, begin, airing). does(off, end, airing).

@@ -1,6 +1,6 @@
 # metis rows — catalog port v1; GENERATED, do not edit.
 W 1
-E offering offered does fits
+E offering offered does fits usual
 T offered verb base
 T fan_verb offered closed on off
 H does
@@ -8,4 +8,6 @@ h off end airing
 h on begin airing
 H fits
 h off
+h on
+H usual
 h on

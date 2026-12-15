@@ -413,16 +413,16 @@ let parse ?(file = "") text =
          punct p '(';
          let ty = expect_ident p in
          punct p ')'; punct p ':';
-         (* `one p`: exactly one row a member; a predicate may itself be called one *)
-         let rec preds acc ones = match peek p with
-           | Some (Ident "one") when (match peek ~k:1 p with Some (Ident _) -> true | _ -> false) ->
+         (* `one p`: exactly one row a member; `may p`: any number; a predicate may itself have either name *)
+         let rec preds acc marks = match peek p with
+           | Some (Ident ("one" | "may" as m)) when (match peek ~k:1 p with Some (Ident _) -> true | _ -> false) ->
              ignore (expect_ident p);
-             let q = expect_ident p in preds (q :: acc) (q :: ones)
-           | Some (Ident _) -> preds (expect_ident p :: acc) ones
-           | _ -> (List.rev acc, List.rev ones) in
-         let (ps, ones) = preds [] [] in
+             let q = expect_ident p in preds (q :: acc) ((q, m) :: marks)
+           | Some (Ident _) -> preds (expect_ident p :: acc) marks
+           | _ -> (List.rev acc, List.rev marks) in
+         let (ps, marks) = preds [] [] in
          if ps = [] then fail "interface %s: no predicate" iname;
-         punct p '.'; add (DInterface (iname, ty, ps, ones))
+         punct p '.'; add (DInterface (iname, ty, ps, marks))
        | "weight" | "guard" | "input" | "output" -> named ();
          let pkind = match v with
            | "weight" -> Weight | "guard" -> Guard

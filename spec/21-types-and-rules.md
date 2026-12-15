@@ -85,8 +85,10 @@ side: `switching` and `unlocking`, each with its row. This is Horn logic, not a 
 
 **`one p` asks for exactly one row.** `interface deeds (act) : one risks.` refuses the `unlocking` above
 (`interface-many`): it has two. Use it where a rule reads the row as *the* answer, and two would let it take either. The
-rows counted are the distinct ones the member stands in, the inherited ones included. `one` before a name is the mark; a
-predicate of that name can still be asked for, last in the list.
+rows counted are the distinct ones the member stands in, the inherited ones included.
+
+**`may p` asks for nothing**: the rows of `p` are part of what is said under the interface, and a type may have none.
+`one` and `may` before a name are marks; a predicate of either name can still be asked for, last in the list.
 
 **`metisc --rows P` writes what a program says under its interfaces**, for a host that reads it: a plugin states what its
 verbs are in another program's terms, and no rule of either need use those rows (the rule wire has only the tables a rule

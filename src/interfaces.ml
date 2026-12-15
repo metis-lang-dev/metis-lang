@@ -13,7 +13,7 @@ let wrong (cat : Catalog.t) =
         ~sigs:(cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types)
         ~members:(Catalog.members ~own tree)
         (List.sort_uniq compare (List.concat_map (fun (_, _, ps, _) -> ps) cat.k_interfaces)) in
-    List.concat_map (fun (name, top, preds, ones) ->
+    List.concat_map (fun (name, top, preds, marks) ->
         let has = List.map (fun p ->
             let seen = Hashtbl.create 64 in
             let at = Catalog.position tree top (List.assoc p cat.k_sigs) in
@@ -27,7 +27,8 @@ let wrong (cat : Catalog.t) =
               List.concat_map (fun c ->
                   List.filter_map (fun (p, seen) ->
                       let n = Option.value ~default:0 (Hashtbl.find_opt seen c) in
-                      if n = 1 || (n > 1 && not (List.mem p ones)) then None
+                      if n = 1 || (match List.assoc_opt p marks with
+                          | Some "may" -> true | Some _ -> false | None -> n > 1) then None
                       else Some (name, top, t, c, p, n)) has)
                 (own t cs)) tree) cat.k_interfaces
 

@@ -61,7 +61,7 @@ type decl =
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
   | DInvariant of string * string list * int
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
-  | DInterface of string * string * string list * string list
+  | DInterface of string * string * string list * (string * string) list
       (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
 
 type catalog = {
