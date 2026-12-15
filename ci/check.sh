@@ -882,4 +882,21 @@ echo "== 32. a pred's marks (spec 00 §pred, spec 21): carried, never read by th
   grep -q "the mark @kept twice" "$WORK/marks_2.out" || { cat "$WORK/marks_2.out"; exit 1; } ) || exit 1
 echo "MARKS carried; the program the same without them; @w on a pred refused; a mark repeated refused"
 
+echo "== 33. the prune (spec 21 §11): a member nothing gives costs nothing; given, it is back"
+# corpus/prune: humidifying is under ported, and --given ported= gives none of it. Its wire is the wire of without.llp,
+# the program written without it; given (ported=humidifying), the wire is prune.llp's own. The rows file gives it too.
+( cd "$ROOT/corpus/prune" || exit 1
+  "$ROOT/src/metisc" --wire without.llp > "$WORK/prune_without.out"
+  "$ROOT/src/metisc" --wire prune.llp > "$WORK/prune_all.out"
+  "$ROOT/src/metisc" --wire prune.llp --given ported= > "$WORK/prune_none.out"
+  "$ROOT/src/metisc" --wire prune.llp --given ported=humidifying > "$WORK/prune_given.out"
+  cmp "$WORK/prune_without.out" "$WORK/prune_none.out" || { echo "prune: not given, the wire is not the program's without it"; exit 1; }
+  cmp "$WORK/prune_all.out" "$WORK/prune_given.out" || { echo "prune: given, the wire is not the program's own"; exit 1; }
+  cmp -s "$WORK/prune_all.out" "$WORK/prune_none.out" && { echo "prune: CONTROL: nothing was dropped"; exit 1; }
+  grep -q 'humidifying' "$WORK/prune_none.out" && { echo "prune: humidifying is still in the wire"; exit 1; }
+  "$ROOT/src/metisc" --rows prune.llp --given ported= > "$WORK/prune_rows.out" 2>&1
+  grep -q 'humidifying' "$WORK/prune_rows.out" && { echo "prune: a row of humidifying is still in --rows"; exit 1; }
+  true ) || exit 1
+echo "PRUNE a member not given: the program written without it; given: the program's own; CONTROL: something dropped"
+
 echo "ALL GATES GREEN"

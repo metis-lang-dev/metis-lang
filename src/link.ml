@@ -421,11 +421,32 @@ let check_or_link ~interface_only ~wire o comp_path =
     else [] in
   let last_dir = Option.map fst (List.assoc_opt "" last) in
   let reused = ref [] in
-  (* the build key: the source key AND the program's '#' directives (#init, #steps: compiler-invisible, yet in the wire) *)
+  (* spec 21 §11, given: {TYPE: [ports | PATH ...]}: of TYPE's members, only those some rows file names come from
+     outside. `ports` is each member's port.rows; a PATH is a rows file, or a directory whose port.rows files count *)
+  let rec rows_under d =
+    if Sys.is_directory d then
+      List.concat_map (fun e -> rows_under (Filename.concat d e)) (List.sort compare (Array.to_list (Sys.readdir d)))
+    else if Filename.basename d = "port.rows" then [d] else [] in
+  let given = match List.assoc_opt "given" comp with
+    | None -> []
+    | Some g -> List.map (fun (t, v) ->
+        let files = List.concat_map (fun e ->
+            if e = "ports" then
+              List.filter Sys.file_exists
+                (List.map (fun m -> Filename.concat (Filename.dirname m.m_program) "port.rows") members)
+            else
+              let p = if Filename.is_relative e then Filename.concat comp_dir e else e in
+              if not (Sys.file_exists p) then raise (Yaml_error (Printf.sprintf "given: %s: no such file" e))
+              else if Sys.is_directory p then rows_under p else [p]) (strs v) in
+        (t, Prune.given_of_rows (uniq files))) (pairs g) in
+  Prune.current := given;
+  let given_key = String.concat "\n" (List.map (fun (t, ms) -> t ^ " " ^ String.concat " " ms) given) in
+  (* the build key: the source key AND the program's '#' directives (#init, #steps: compiler-invisible, yet in the wire),
+     and the given members *)
   let build_key m =
     let dirs = List.filter (fun l -> String.length l > 0 && l.[0] = '#')
         (List.map String.trim (String.split_on_char '\n' (Image.read_file m.m_program))) in
-    Sha256.hex (m.m_key ^ "\n" ^ String.concat "\n" dirs) in
+    Sha256.hex (m.m_key ^ "\n" ^ String.concat "\n" dirs ^ (if given = [] then "" else "\ngiven " ^ given_key)) in
   let cached m = match last_dir, List.assoc_opt m.m_name last with
     | Some dir, Some (src, pk) when src = build_key m ->
       let f = Filename.concat build (Filename.concat dir ("members/" ^ m.m_name ^

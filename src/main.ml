@@ -487,7 +487,7 @@ let carried_init c =
       | Some i -> not (List.exists (fun x -> List.mem x case's)
                          (String.split_on_char ',' (String.sub a (i + 1) (String.length a - i - 2))))) c.c_init
 
-let wire_file ?manifest ?(rules = false) ?(rows = false) ?members program extensions =
+let wire_file ?manifest ?(rules = false) ?(rows = false) ?members ?given program extensions =
   let c = embedded_case program in
   let load p = Compile.resolve_includes (Parser.parse_file p)
       (Filename.dirname p) in
@@ -503,6 +503,8 @@ let wire_file ?manifest ?(rules = false) ?(rows = false) ?members program extens
   let cat = match members with
     | Some m -> Catalog.with_members cat m
     | None -> if rules || rows then cat else peopled c cat in
+  (* spec 21 §11: the members not given, and what can never fire, dropped *)
+  let cat = match given with Some g -> fst (Prune.prune ~given:g cat c.c_init) | None -> cat in
   List.iter print_endline
     (if rows then Rules.rows cat
      else if rules then Rules.lines cat ports (carried_init c) c.c_steps
@@ -516,16 +518,22 @@ let source_queries c =
    events or by its rules (spec 21 §5) *)
 let bundle ~manifest ~extensions ~cat ~ports c program =
   let queries = source_queries c in
+  let (cat, dropped) = if !Prune.current = [] then (cat, []) else Prune.prune ~given:!Prune.current cat c.c_init in
+  (* the sidecar says what the prune dropped (spec 21 §11): a host judges only to what is left *)
+  let pruned sc = if dropped = [] then sc else
+      let i = String.rindex sc '}' in
+      String.sub sc 0 i ^ ", \"pruned\": [" ^ String.concat ", " (List.map (Printf.sprintf "\"%s\"") dropped) ^ "]"
+      ^ String.sub sc i (String.length sc - i) in
   let start = Catalog.start cat c.c_init in
   if manifest <> "" && Link.carried_rules (Iface.read_yaml_block manifest) then begin
     let start = Catalog.start cat (carried_init c) in
     let lines = Rules.lines cat ports (carried_init c) c.c_steps in
     let key = Rules.key lines ~stage:(List.hd cat.Catalog.k_stages) start in
-    (lines, key, Sidecar.emit_rules ~program ~extensions ~cat ~key ~init:start ~steps:c.c_steps ~queries)
+    (lines, key, pruned (Sidecar.emit_rules ~program ~extensions ~cat ~key ~init:start ~steps:c.c_steps ~queries))
   end else
     let prog = Ground.ground cat c.c_init in
     (Wire.artifact_lines cat ports prog c.c_steps, Nets.program_key prog,
-     Sidecar.emit ~program ~extensions ~cat ~prog ~init:start ~steps:c.c_steps ~queries)
+     pruned (Sidecar.emit ~program ~extensions ~cat ~prog ~init:start ~steps:c.c_steps ~queries))
 
 let member_wire ~manifest program =
   let (cat, ports) = compile_warn (Iface.load_program ~manifest program) in
@@ -599,12 +607,16 @@ let members_arg s = match String.index_opt s '=' with
                  (String.split_on_char ',' (String.sub s (i + 1) (String.length s - i - 1))))
   | None -> failwith ("--members: want TYPE=a,b, got " ^ s)
 
-let rec wire_args ?manifest ?rules ?rows ?members program exts = function
-  | [] -> wire_file ?manifest ?rules ?rows ?members program (List.rev exts)
-  | "--extension" :: e :: rest -> wire_args ?manifest ?rules ?rows ?members program (e :: exts) rest
-  | "--manifest" :: m :: rest -> wire_args ~manifest:m ?rules ?rows ?members program exts rest
+let rec wire_args ?manifest ?rules ?rows ?members ?given program exts = function
+  | [] -> wire_file ?manifest ?rules ?rows ?members ?given program (List.rev exts)
+  | "--extension" :: e :: rest -> wire_args ?manifest ?rules ?rows ?members ?given program (e :: exts) rest
+  | "--manifest" :: m :: rest -> wire_args ~manifest:m ?rules ?rows ?members ?given program exts rest
   | "--members" :: m :: rest ->
-    wire_args ?manifest ?rules ?rows ~members:(Option.value ~default:[] members @ [ members_arg m ])
+    wire_args ?manifest ?rules ?rows ~members:(Option.value ~default:[] members @ [ members_arg m ]) ?given
+      program exts rest
+  (* --given TYPE=a,b: of TYPE's members only these come from outside (spec 21 §11) *)
+  | "--given" :: m :: rest ->
+    wire_args ?manifest ?rules ?rows ?members ~given:(Option.value ~default:[] given @ [ members_arg m ])
       program exts rest
   | a :: _ -> failwith ("--wire: unknown argument " ^ a)
 

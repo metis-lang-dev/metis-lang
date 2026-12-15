@@ -1,0 +1,26 @@
+% the prune (spec 21 §11): prune.llp written without humidifying; its wire is prune.llp's with `--given ported=`
+catalog prune 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type deed {begin end}.
+type class {function lighting heating}.
+bwd sub_class(class, class).
+bwd above(class, class).
+bwd applies(deed, class).
+sub_class(lighting, function). sub_class(heating, function).
+above(X, X) :- sub_class(X, Y).
+above(X, X) :- sub_class(Y, X).
+above(X, Z) :- sub_class(X, Y), above(Y, Z).
+applies(begin, function). applies(end, function).
+pred noted(deed, class) : w.
+pred going(class) : w.
+pred told(class) : w.
+stage act {
+  %% {K} begun: it goes
+  see [dyn] : noted(begin, K) * above(K, function) -o going(K).
+  %% {K} goes: told
+  tell [dyn] : going(K) -o told(K).
+}
+#init noted(begin, lighting) 1
+#steps 3

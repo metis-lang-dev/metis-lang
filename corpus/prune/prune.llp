@@ -1,0 +1,28 @@
+% the prune (spec 21 §11): humidifying is a class no outside gives here; nothing about it can fire
+catalog prune 1.
+layers (dyn).
+stages (act).
+namespace w produce (dyn).
+type deed {begin end}.
+type class {function lighting heating}.
+type ported < class {humidifying}.
+bwd sub_class(class, class).
+bwd above(class, class).
+bwd applies(deed, class).
+sub_class(lighting, function). sub_class(heating, function). sub_class(humidifying, function).
+above(X, X) :- sub_class(X, Y).
+above(X, X) :- sub_class(Y, X).
+above(X, Z) :- sub_class(X, Y), above(Y, Z).
+applies(begin, function). applies(end, function).
+pred noted(deed, class) : w.
+pred going(class) : w.
+pred told(class) : w.
+stage act {
+  %% {K} begun: it goes
+  see [dyn] : noted(begin, K) * above(K, function) -o going(K).
+  %% {K} goes: told
+  tell [dyn] : going(K) -o told(K).
+}
+#init noted(begin, lighting) 1
+#steps 3
+% a rule that names a member keeps it: given or not, it is the program's own

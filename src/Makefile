@@ -2,7 +2,7 @@
 # noble; a certifier wants zero deps anyway). Module order = the
 # dependency order of 02-ocaml-contracts.md.
 
-SRC = ast lexer parser diag catalog horn compile tables interfaces ground ports wire sha256 rules factorize \
+SRC = ast lexer parser diag catalog horn compile tables interfaces ground ports prune wire sha256 rules factorize \
       nets refsample \
       bpn elim ir iface image tools_json sidecar link rat evaluate lint
 FILES = std_dir.ml $(foreach m,$(SRC),$(m).mli $(m).ml) main.ml

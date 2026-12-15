@@ -217,3 +217,29 @@ the rule wire: the differential check is `runtime/tools/rules_check`, rule wire 
   index is kept until the next load; forgetting one needs a rule for who may still hold it.
 - **Speed**: about twice the time of the ground tier on the director (0.026 against 0.013 ms), from 75 KB in place of
   12.3 MB.
+
+## 11. The prune: a member nothing gives
+
+**Status: metisc IMPLEMENTED 2026-12-15 (revisor, s-bc9a6dee ha-alignment slice 0). metispy: not yet; no program it
+compiles is pruned (`--given` and `given:` are metisc's).**
+
+A closed type may hold members that nothing outside ever gives. Her classes for every kind of device Home Assistant
+knows are one such set: a home has a few of those devices, and every class her rules range over costs her director
+its share of events (one class of function with no row of its own: 946 events of 72,498).
+
+- **What is given.** `--given TYPE=a,b` (a case, `--wire`, `--rules`, `--rows`), or in a composition
+  `given: {TYPE: [ports, PATH…]}`: of TYPE's members, only these come from outside. `ports` is each member's
+  `port.rows`; a PATH is a rows file, or a directory whose `port.rows` files count; a member any of their cells names
+  is given. A type not listed is given whole, so a program or composition that says nothing compiles as it did.
+- **What can fire.** Every predicate stays an input: the host may tell any atom. An atom over a member that is not
+  given holds only if the start has it or an event that can fire makes it. An event that needs one that never holds
+  can never fire.
+- **What is dropped.** A member not given that no event that can fire names (in an atom, or in its substitution), and
+  no rule or link names in its text, is dropped from its type, with every Horn row that names it, and the program is
+  grounded again. Its events are then exactly those that could fire, and its wire, key, sidecar and rows are those of
+  the program written without the member. Where they would not be (a row of a dropped member was all that held a row
+  of a kept one), nothing is dropped and the compiler says so (`warning prune-kept`).
+- **What the host is told.** A member's sidecar lists what was dropped: `"pruned": [...]`. A host judges a thing only
+  to a member that is left; a member dropped is unreached, never judged as the type above it.
+- **Gate 33** (corpus/prune): not given, the wire of the program written without the member; given, the program's
+  own; CONTROL, something was dropped.
