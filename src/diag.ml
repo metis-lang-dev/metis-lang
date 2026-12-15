@@ -69,6 +69,7 @@ let registry = [
   ("pack-extends-closed", ("error", "admission"));
   ("type-incomplete", ("error", "ground"));
   ("interface-incomplete", ("error", "ground"));
+  ("interface-many", ("error", "ground"));
   ("provenance-shape", ("warning", "loop"));
   ("type-open", ("error", "runtime"));
   ("reads-undeclared", ("error", "runtime"));
@@ -217,6 +218,8 @@ let hint code data =
     String.concat "" [ "name a `bwd` predicate with an argument of type "; g "type"; ", or one above or under it" ]
   | "interface-incomplete" ->
     String.concat "" [ "say it once for the type: `"; g "pred"; "(…, X, …) :- X : "; g "type"; ".`" ]
+  | "interface-many" ->
+    String.concat "" [ "leave one row of "; g "pred"; ": rows add up, so a type under "; g "type"; " has its rows too" ]
   | "type-open" ->
     String.concat "" [ "serve the rules (`metisc --rules`), or ground them over stated members (`--members "; g "type"; "=a,b`)" ]
   | "type-incomplete" ->

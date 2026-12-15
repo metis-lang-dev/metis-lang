@@ -43,7 +43,7 @@ type t = {
   k_abstract : string list;   (* abstract types left abstract (spec 12) *)
   k_families : (string * string list) list;
   k_invariants : (string * string list * int) list;
-  k_interfaces : (string * string * string list) list;   (* name, type, static predicates (spec 21 §4) *)
+  k_interfaces : (string * string * string list * string list) list;   (* name, type, static predicates, those marked `one` (spec 21 §4) *)
     (* the closure declarations (spec/00 §5a), the base's first: not in the
        canonical key, not on the wire; a pack's rules are checked against them *)
   k_srcs : (string * Diag.src) list }
@@ -263,8 +263,8 @@ let admit base pack =
           (Printf.sprintf "pack redeclares type '%s'" t) (ps ("type/" ^ t))
           [ ("kind", "type"); ("name", t) ])
     pack.k_types;
-  List.iter (fun (n, _, _) ->
-      if List.exists (fun (b, _, _) -> b = n) base.k_interfaces then
+  List.iter (fun (n, _, _, _) ->
+      if List.exists (fun (b, _, _, _) -> b = n) base.k_interfaces then
         emit f "pack-redeclares"
           (Printf.sprintf "pack redeclares interface '%s'" n)
           (ps ("interface/" ^ n)) [ ("kind", "interface"); ("name", n) ])

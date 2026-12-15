@@ -50,6 +50,7 @@ pack-adds-stage error admission
 pack-extends-closed error admission
 type-incomplete error ground
 interface-incomplete error ground
+interface-many error ground
 provenance-shape warning loop
 type-open error runtime
 reads-undeclared error runtime

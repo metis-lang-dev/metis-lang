@@ -1,0 +1,18 @@
+% corpus/diag (gate 11): an interface that asks for one row, and a type with two: its parent's and its own (spec 21 §4).
+catalog diag_interface_one 1.
+layers (dyn).
+stages (act).
+type act open.
+type errand < act open.
+type posting < errand open.
+type risk {light grave}.
+bwd risks(act, risk).
+risks(X, light) :- X : errand.
+risks(X, grave) :- X : posting.
+interface deeds (act) : one risks.
+namespace w produce (dyn).
+pred asked(act) : w.
+stage act {
+  %% a light act is dropped
+  drop [dyn] : asked(X) * risks(X, light) -o ().
+}

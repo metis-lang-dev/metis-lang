@@ -286,3 +286,6 @@ error pack-extends-closed @ diag_types_pack.llp:6:6 (type/neon)
 error interface-incomplete @ diag_interface.llp:6:6 (type/errand)
   type errand < act {post shop}.
   -> say it once for the type: `risks(…, X, …) :- X : errand.`
+error interface-many @ diag_interface_one.llp:7:6 (type/posting)
+  type posting < errand open.
+  -> leave one row of risks: rows add up, so a type under posting has its rows too

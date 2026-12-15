@@ -81,8 +81,12 @@ never made of an abstract class alone.
 
 **Rows add up and are never overridden.** A type has its parent's rows and its own. If `deed` is `light` and
 `unlocking < deed` is `grave`, an unlocking is both, and a rule that asks for either finds it. What differs stands side by
-side: `switching` and `unlocking`, each with its row. This is Horn logic, not a method table; no check finds the mistake
-today (§10).
+side: `switching` and `unlocking`, each with its row. This is Horn logic, not a method table.
+
+**`one p` asks for exactly one row.** `interface deeds (act) : one risks.` refuses the `unlocking` above
+(`interface-many`): it has two. Use it where a rule reads the row as *the* answer, and two would let it take either. The
+rows counted are the distinct ones the member stands in, the inherited ones included. `one` before a name is the mark; a
+predicate of that name can still be asked for, last in the list.
 
 ## 5. The rule wire
 
@@ -163,8 +167,6 @@ the rule wire: the differential check is `runtime/tools/rules_check`, rule wire 
 
 ## 10. Open
 
-- **One row only.** An interface cannot yet say that a type has exactly one row of `risks`, so an inherited `light`
-  beside a `grave` is found only by reading. A `light` that clears an act needs this before consent rests on it.
 - **The event table grows** with every event met. With members that come and go (a timer's id) it has no bound. An event
   index is kept until the next load; forgetting one needs a rule for who may still hold it.
 - **Speed**: about twice the time of the ground tier on the director (0.026 against 0.013 ms), from 75 KB in place of

@@ -58,7 +58,7 @@ type decl =
       (* `family NAME (p q r).`: a host-published exclusive family (spec/00 §5a) *)
   | DInvariant of string * string list * int
       (* `invariant NAME (p q r) : N.`: a linear P-invariant over the members (spec/00 §5a) *)
-  | DInterface of string * string * string list
+  | DInterface of string * string * string list * string list   (* ... and those marked `one` *)
       (* `interface NAME (type) : p q.`: each type under `type` has rows of p and q (spec 21 §4) *)
 
 type catalog = {
@@ -189,8 +189,9 @@ let decl_line = function
     Printf.sprintf "family %s (%s)." n (String.concat " " ms)
   | DInvariant (n, ms, total) ->
     Printf.sprintf "invariant %s (%s) : %d." n (String.concat " " ms) total
-  | DInterface (n, t, ps) ->
-    Printf.sprintf "interface %s (%s) : %s." n t (String.concat " " ps)
+  | DInterface (n, t, ps, ones) ->
+    Printf.sprintf "interface %s (%s) : %s." n t
+      (String.concat " " (List.map (fun p -> if List.mem p ones then "one " ^ p else p) ps))
   | DLink l ->
     let pre = if l.lpre_atoms = [] then l.lpre
       else l.lpre ^ " * " ^ atoms_str l.lpre_atoms in

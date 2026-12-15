@@ -140,7 +140,8 @@ diag_runs() {
     "$ROOT/src/metisc" "$1" diag_closure.llp
     "$ROOT/src/metisc" "$1" diag_types.llp
     "$ROOT/src/metisc" "$1" diag_types_pack.llp --base diag_types_base.llp
-    "$ROOT/src/metisc" "$1" diag_interface.llp )
+    "$ROOT/src/metisc" "$1" diag_interface.llp
+    "$ROOT/src/metisc" "$1" diag_interface_one.llp )
 }
 diag_runs --diagnostics > "$WORK/diag.txt"
 diff -u "$ROOT/corpus/goldens/diag_goldens.txt" "$WORK/diag.txt"

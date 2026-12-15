@@ -657,7 +657,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
       (List.sort_uniq compare (List.map fst !types @ base_names @ List.map fst !abstract));
   (* an interface names a type, and static predicates that take its members *)
   let interfaces = List.filter_map (fun (d, l) -> match d with
-      | DInterface (n, t, ps) ->
+      | DInterface (n, t, ps, ones) ->
         let say = emitter (decl_source vocab lay l ("interface/" ^ n) d) in
         if not (declared t) then begin
           say "type-unknown" (Printf.sprintf "interface %s: '%s' is not a type" n t)
@@ -671,7 +671,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                   (Printf.sprintf "interface %s: '%s' is no static predicate over %s" n p t)
                   [ ("interface", n); ("pred", p); ("type", t) ];
               fits) ps in
-          Some (n, t, ok)
+          Some (n, t, ok, List.filter (fun p -> List.mem p ok) ones)
         end
       | _ -> None) decl_locs in
   let is_bwd p = List.mem p !bwd || List.mem p inherited_bwd || is_type_atom p in
@@ -1128,7 +1128,7 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
                      | DBwd (n, _) -> Some ("bwd/" ^ n)
                      | DNamespace (n, _, _) -> Some ("namespace/" ^ n)
                      | DType (n, _, _) -> Some ("type/" ^ n)
-                     | DInterface (n, _, _) -> Some ("interface/" ^ n)
+                     | DInterface (n, _, _, _) -> Some ("interface/" ^ n)
                      | _ -> None in
                    Option.map (fun k ->
                        (k, decl_source vocab
