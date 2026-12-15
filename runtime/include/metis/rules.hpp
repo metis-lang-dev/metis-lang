@@ -9,6 +9,10 @@
 // and keeps its index, so everything that names events by index (firing,
 // pricing, the projection) serves a rule program as it serves a ground one.
 //
+// What a rule can do is remembered, and looked for again only once an atom of
+// one of its own predicates came or went (a count alone decides no match): a
+// step changes a few atoms, so most of a program's rules stand as they were.
+//
 // The candidates come in the NORMATIVE order (refsample.canonical_events):
 // bytewise by canonical line; events of one line by their rule's place, then
 // by their bindings, each in its type's order.
@@ -120,13 +124,22 @@ struct Types {
     }
 };
 
+struct ConstsHash {
+    size_t operator()(const std::vector<Const>& cs) const {
+        uint64_t h = 1469598103934665603ull;
+        for (Const c : cs) h = (h ^ c) * 1099511628211ull;
+        return static_cast<size_t>(h ^ (h >> 32));
+    }
+};
+
 // a guard predicate's rows, indexed by the positions a call has bound the
 // first time it is called so
 class GuardTable {
   public:
     std::vector<std::vector<Const>> rows;
 
-    // the rows that agree with `key` at the positions of `mask`
+    // the rows that agree with `key` at the positions of `mask`; they stay
+    // where they are while other calls index the table anew
     const std::vector<int>& find(uint32_t mask, const std::vector<Const>& key) {
         auto it = index_.find(mask);
         if (it == index_.end()) {
@@ -144,7 +157,7 @@ class GuardTable {
     }
 
   private:
-    using Index = std::map<std::vector<Const>, std::vector<int>>;
+    using Index = std::unordered_map<std::vector<Const>, std::vector<int>, ConstsHash>;
     std::map<uint32_t, Index> index_;
 };
 
@@ -281,6 +294,8 @@ class Matcher {
             const Rule& r = rs_.rules[i];
             by_tier_.at(r.stage * 2 + (r.post >= 0)).push_back(static_cast<int>(i));
         }
+        found_.resize(rs_.rules.size());
+        held_.resize(rs_.preds.names.size());
     }
 
     const RuleSet& rules() const { return rs_; }
@@ -304,6 +319,7 @@ class Matcher {
         auto [it, fresh] = ts.arrived.emplace(c, t);
         if (!fresh && it->second != t)
             throw std::invalid_argument("'" + name + "' is a " + ts.all[it->second].name + " already");
+        if (fresh) members_at_ = ++clock_;
         return fresh;
     }
     // what it brings with it, by atom
@@ -315,7 +331,10 @@ class Matcher {
         return out;
     }
     // and leaves; its atoms must have left before (Live::leave)
-    void leave(const std::string& name) { rs_.types.arrived.erase(rs_.consts.get(name)); }
+    void leave(const std::string& name) {
+        rs_.types.arrived.erase(rs_.consts.get(name));
+        members_at_ = ++clock_;
+    }
 
     // the arrived members, (type, name), sorted
     std::vector<std::pair<std::string, std::string>> arrived() const {
@@ -350,14 +369,14 @@ class Matcher {
     // the events of (stage, tier) whose atoms `counts` all holds, in the
     // normative order; tier 0 = clauses, 1 = links
     void candidates(int stage, int tier, const Counts& counts, std::vector<int>& out) {
-        held_.clear();
-        for (const auto& [a, n] : counts)
-            if (n > 0) held_[parsed(a).pred].push_back(a);
+        hold(counts);
         out.clear();
-        for (int i : by_tier_[stage * 2 + tier]) match(i, out);
-        std::sort(out.begin(), out.end(),
-                  [this](int x, int y) { return order_[x] < order_[y]; });
-        out.erase(std::unique(out.begin(), out.end()), out.end());
+        for (int i : by_tier_[stage * 2 + tier]) {
+            const std::vector<int>& f = matches(i);
+            out.insert(out.end(), f.begin(), f.end());
+        }
+        place_new();
+        std::sort(out.begin(), out.end(), [this](int x, int y) { return rank_[x] < rank_[y]; });
     }
 
     // the names of a rule's events that agree with `given` (variable ->
@@ -378,10 +397,8 @@ class Matcher {
         }
         Asked asked{{}, limit};
         asked_ = &asked;
-        std::vector<const Pattern*> guards;
-        for (const Pattern& g : r.guards) guards.push_back(&g);
         std::vector<int> none;
-        join_guards(rule, guards, none);
+        all_guards(rule, none);
         asked_ = nullptr;
         return {asked.names.begin(), asked.names.end()};
     }
@@ -435,25 +452,83 @@ class Matcher {
         return parsed_[a];
     }
 
-    void match(int rule, std::vector<int>& out) {
-        const Rule& r = rs_.rules[rule];
-        std::vector<const Pattern*> todo;
-        for (const auto* side : {&r.consume, &r.persist})
-            for (const Pattern& p : *side) {
-                if (!held_.count(p.pred)) return;
-                todo.push_back(&p);
-            }
-        // the predicate with the fewest atoms first
-        std::stable_sort(todo.begin(), todo.end(), [this](const Pattern* a, const Pattern* b) {
-            return held_[a->pred].size() < held_[b->pred].size();
-        });
-        bind_.assign(r.vars.size(), kFree);
-        join_atoms(rule, todo, 0, out);
+    // what the last state held, and when an atom of a predicate last came or went
+    struct Held {
+        std::vector<Atom> atoms;
+        uint64_t at = 0;
+    };
+    Held& held(uint32_t pred) {
+        if (pred >= held_.size()) held_.resize(pred + 1);
+        return held_[pred];
     }
 
-    // bind a pattern's terms to constants; `trail` = the variables it bound
-    bool unify(const Rule& r, const std::vector<Term>& args, const std::vector<Const>& cs,
-               std::vector<uint32_t>& trail) {
+    // the state now: `counts` is sorted by atom, as the last one was
+    void hold(const Counts& counts) {
+        const uint64_t now = clock_ + 1;
+        next_.clear();
+        size_t k = 0;
+        auto gone = [&](Atom a) {
+            Held& h = held(parsed(a).pred);
+            h.atoms.erase(std::find(h.atoms.begin(), h.atoms.end(), a));
+            h.at = clock_ = now;
+        };
+        for (const auto& [a, n] : counts) {
+            if (n <= 0) continue;
+            while (k < present_.size() && present_[k] < a) gone(present_[k++]);
+            if (k < present_.size() && present_[k] == a) ++k;
+            else {
+                Held& h = held(parsed(a).pred);
+                h.atoms.push_back(a);
+                h.at = clock_ = now;
+            }
+            next_.push_back(a);
+        }
+        while (k < present_.size()) gone(present_[k++]);
+        present_.swap(next_);
+    }
+
+    // the events of a rule in the state held, each once
+    struct Found {
+        std::vector<int> events;
+        uint64_t at = 0;             // 0: never looked for
+    };
+    const std::vector<int>& matches(int rule) {
+        const Rule& r = rs_.rules[rule];
+        Found& f = found_[rule];
+        bool stands = f.at > 0 && f.at >= members_at_;
+        for (const auto* side : {&r.consume, &r.persist})
+            for (const Pattern& p : *side) {
+                const Held& h = held(p.pred);
+                if (h.at > f.at) stands = false;
+            }
+        if (stands) return f.events;
+        f.events.clear();
+        match(rule, f.events);
+        std::sort(f.events.begin(), f.events.end());
+        f.events.erase(std::unique(f.events.begin(), f.events.end()), f.events.end());
+        f.at = clock_;
+        return f.events;
+    }
+
+    void match(int rule, std::vector<int>& out) {
+        const Rule& r = rs_.rules[rule];
+        todo_.clear();
+        for (const auto* side : {&r.consume, &r.persist})
+            for (const Pattern& p : *side) {
+                if (held(p.pred).atoms.empty()) return;
+                todo_.push_back(&p);
+            }
+        // the predicate with the fewest atoms first
+        std::stable_sort(todo_.begin(), todo_.end(), [this](const Pattern* a, const Pattern* b) {
+            return held_[a->pred].atoms.size() < held_[b->pred].atoms.size();
+        });
+        bind_.assign(r.vars.size(), kFree);
+        trail_.clear();
+        join_atoms(rule, 0, out);
+    }
+
+    // bind a pattern's terms to constants; what it bound is on the trail
+    bool unify(const Rule& r, const std::vector<Term>& args, const std::vector<Const>& cs) {
         if (args.size() != cs.size()) return false;
         for (size_t i = 0; i < args.size(); ++i) {
             const Term& t = args[i];
@@ -464,59 +539,52 @@ class Matcher {
             } else {
                 if (!rs_.types.has(r.types[t.id], cs[i])) return false;
                 bind_[t.id] = cs[i];
-                trail.push_back(t.id);
+                trail_.push_back(t.id);
             }
         }
         return true;
     }
-    void undo(const std::vector<uint32_t>& trail) {
-        for (uint32_t v : trail) bind_[v] = kFree;
+    void undo(size_t to) {
+        for (; trail_.size() > to; trail_.pop_back()) bind_[trail_.back()] = kFree;
     }
 
-    void join_atoms(int rule, const std::vector<const Pattern*>& todo, size_t at,
-                    std::vector<int>& out) {
+    void join_atoms(int rule, size_t at, std::vector<int>& out) {
+        if (at == todo_.size()) return all_guards(rule, out);
         const Rule& r = rs_.rules[rule];
-        if (at == todo.size()) {
-            std::vector<const Pattern*> guards;
-            for (const Pattern& g : r.guards) guards.push_back(&g);
-            return join_guards(rule, guards, out);
-        }
-        const std::vector<Atom>& atoms = held_[todo[at]->pred];
-        for (Atom a : atoms) {
-            std::vector<uint32_t> trail;
-            if (unify(r, todo[at]->args, parsed_[a].args, trail))
-                join_atoms(rule, todo, at + 1, out);
-            undo(trail);
+        const size_t mark = trail_.size();
+        for (Atom a : held_[todo_[at]->pred].atoms) {
+            if (unify(r, todo_[at]->args, parsed_[a].args)) join_atoms(rule, at + 1, out);
+            undo(mark);
         }
     }
 
     // a row's cells against a guard's: a cell `*t` is every run-time member
     // of t, the bound one or each in turn
-    void join_row(int rule, const Pattern& g, const std::vector<Const>& row, size_t at,
-                  const std::vector<const Pattern*>& todo, std::vector<int>& out) {
+    void join_row(int rule, const Pattern& g, const std::vector<Const>& row, size_t at, size_t next,
+                  std::vector<int>& out) {
         const Rule& r = rs_.rules[rule];
-        if (at == row.size()) return join_guards(rule, todo, out);
+        if (at == row.size()) return join_guards(rule, next, out);
         const Term& t = g.args[at];
         if (!t.var) {                // by the index already
-            return join_row(rule, g, row, at + 1, todo, out);
+            return join_row(rule, g, row, at + 1, next, out);
         }
         Const& b = bind_[t.id];
         const int type = r.types[t.id];
-        auto any = rs_.any.find(row[at]);
         if (b != kFree) {            // bound before the guard, or by an earlier cell of it
             if (rs_.types.row_name(type, b) == row[at])
-                join_row(rule, g, row, at + 1, todo, out);
+                join_row(rule, g, row, at + 1, next, out);
             return;
         }
+        auto any = rs_.any.find(row[at]);
         if (any == rs_.any.end()) {
             if (!rs_.types.has(type, row[at])) return;
             b = row[at];
-            join_row(rule, g, row, at + 1, todo, out);
+            join_row(rule, g, row, at + 1, next, out);
         } else {
             for (Const c : arrived_in(any->second))
                 if (rs_.types.arrived.at(c) == any->second && rs_.types.has(type, c)) {
                     bind_[t.id] = c;
-                    join_row(rule, g, row, at + 1, todo, out);
+                    join_row(rule, g, row, at + 1, next, out);
                 }
         }
         bind_[t.id] = kFree;
@@ -530,37 +598,44 @@ class Matcher {
         return out;
     }
 
-    // the guard with the fewest open variables next
-    void join_guards(int rule, std::vector<const Pattern*> todo, std::vector<int>& out) {
+    void all_guards(int rule, std::vector<int>& out) {
+        guards_.clear();
+        for (const Pattern& g : rs_.rules[rule].guards) guards_.push_back(&g);
+        join_guards(rule, 0, out);
+    }
+    // guards_ from `at` on are still to join: the one with the fewest open
+    // variables next. The list is as it was when the call returns
+    void join_guards(int rule, size_t at, std::vector<int>& out) {
+        if (at == guards_.size()) return join_types(rule, 0, out);
+        size_t next = at;
+        long fewest = -1;
+        for (size_t k = at; k < guards_.size(); ++k) {
+            long open = 0;
+            for (const Term& t : guards_[k]->args) open += t.var && bind_[t.id] == kFree;
+            if (fewest < 0 || open < fewest) fewest = open, next = k;
+        }
+        std::swap(guards_[at], guards_[next]);
         const Rule& r = rs_.rules[rule];
-        if (todo.empty()) return join_types(rule, 0, out);
-        auto open = [this](const Pattern* g) {
-            return std::count_if(g->args.begin(), g->args.end(), [this](const Term& t) {
-                return t.var && bind_[t.id] == kFree;
-            });
-        };
-        auto next = std::min_element(todo.begin(), todo.end(),
-                                     [&](auto* a, auto* b) { return open(a) < open(b); });
-        const Pattern* g = *next;
-        todo.erase(next);
+        const Pattern* g = guards_[at];
         uint32_t mask = 0;
-        std::vector<Const> key;
+        key_.clear();
         for (size_t i = 0; i < g->args.size(); ++i) {
             const Term& t = g->args[i];
             const Const c = t.var ? bind_[t.id] : t.id;
             if (c == kFree) continue;
             mask |= 1u << i;
-            key.push_back(t.var ? rs_.types.row_name(r.types[t.id], c) : c);
+            key_.push_back(t.var ? rs_.types.row_name(r.types[t.id], c) : c);
         }
         GuardTable& table = rs_.tables.at(g->pred);
-        const std::vector<int> rows = table.find(mask, key);
-        for (int row : rows) join_row(rule, *g, table.rows[row], 0, todo, out);
+        for (int row : table.find(mask, key_)) join_row(rule, *g, table.rows[row], 0, at + 1, out);
+        std::swap(guards_[at], guards_[next]);
     }
 
     // a variable no atom and no guard bound ranges over its type
     void join_types(int rule, size_t v, std::vector<int>& out) {
         const Rule& r = rs_.rules[rule];
         if (asked_ && asked_->full()) return;
+        while (v < r.vars.size() && bind_[v] != kFree) ++v;
         if (v == r.vars.size()) {
             for (const auto& [x, y] : r.distinct)
                 if (value(x) == value(y)) return;
@@ -571,13 +646,29 @@ class Matcher {
             out.push_back(event(rule));
             return;
         }
-        if (bind_[v] != kFree) return join_types(rule, v + 1, out);
-        for (const auto& members : {rs_.types.all[r.types[v]].members, arrived_in(r.types[v])})
-            for (Const c : members) {
+        for (Const c : rs_.types.all[r.types[v]].members) {
+            bind_[v] = c;
+            join_types(rule, v + 1, out);
+        }
+        if (rs_.types.all[r.types[v]].takes)
+            for (Const c : arrived_in(r.types[v])) {
                 bind_[v] = c;
                 join_types(rule, v + 1, out);
             }
         bind_[v] = kFree;
+    }
+
+    // the events met since the last call take their places in the normative
+    // order: an event's rank is its place among all met so far
+    void place_new() {
+        const size_t old = placed_.size();
+        if (old == order_.size()) return;
+        auto before = [this](int x, int y) { return order_[x] < order_[y]; };
+        for (size_t i = old; i < order_.size(); ++i) placed_.push_back(static_cast<int>(i));
+        std::sort(placed_.begin() + old, placed_.end(), before);
+        std::inplace_merge(placed_.begin(), placed_.begin() + old, placed_.end(), before);
+        rank_.resize(order_.size());
+        for (size_t k = 0; k < placed_.size(); ++k) rank_[placed_[k]] = static_cast<int>(k);
     }
 
     Const value(const Term& t) const { return t.var ? bind_[t.id] : t.id; }
@@ -647,11 +738,18 @@ class Matcher {
     Interner& atoms_;
     std::vector<std::vector<int>> by_tier_;                  // stage * 2 + tier -> rules
     std::vector<Parsed> parsed_;                             // by atom id
-    std::unordered_map<uint32_t, std::vector<Atom>> held_;   // the state, by predicate
-    std::vector<Const> bind_;                                // the join's bindings
+    uint64_t clock_ = 1;                                     // moves when the state or the members do
+    uint64_t members_at_ = 0;                                // the members' last change
+    std::vector<Atom> present_, next_;                       // the state held, sorted
+    std::vector<Held> held_;                                 // ... by predicate
+    std::vector<Found> found_;                               // by rule
+    std::vector<Const> bind_, key_;                          // the join's bindings, a guard's key
+    std::vector<uint32_t> trail_;                            // the variables bound, in order
+    std::vector<const Pattern*> todo_, guards_;              // the atoms, the guards to join
     Asked* asked_ = nullptr;
-    std::map<std::vector<Const>, int> events_;               // (bindings, rule) -> event
+    std::unordered_map<std::vector<Const>, int, ConstsHash> events_;   // (bindings, rule) -> event
     std::vector<Order> order_;                               // by event
+    std::vector<int> placed_, rank_;                         // the events in order; by event, its place
 };
 
 }  // namespace metis

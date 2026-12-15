@@ -20,10 +20,10 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#include <numeric>
 #include <random>
 
 #include "metis/live.hpp"
+#include "canon_of.hpp"
 
 using namespace metis;
 using Clock = std::chrono::steady_clock;
@@ -46,27 +46,6 @@ static LoadedProgram load(const char* path) {
         std::exit(2);
     }
     return lp;
-}
-
-// the normative order of a ground wire, as the sidecar's canon gives it
-static std::vector<int> canon_of(const LoadedProgram& lp) {
-    const auto& ev = lp.program.events;
-    std::vector<std::string> line;
-    for (const Event& e : ev)
-        line.push_back((e.post >= 0 ? lp.program.stage_names[e.stage] + " " +
-                                          lp.program.stage_names[e.post] + " ; "
-                                    : "") + canonical::body_of(e, lp.atoms));
-    std::vector<int> by(ev.size());
-    std::iota(by.begin(), by.end(), 0);
-    std::stable_sort(by.begin(), by.end(), [&](int a, int b) {
-        const bool la = ev[a].post >= 0, lb = ev[b].post >= 0;
-        if (la != lb) return lb;
-        if (!la && ev[a].stage != ev[b].stage) return ev[a].stage < ev[b].stage;
-        return line[a] < line[b];
-    });
-    std::vector<int> canon(ev.size());
-    for (size_t k = 0; k < by.size(); ++k) canon[by[k]] = static_cast<int>(k);
-    return canon;
 }
 
 static std::string describe(const Live& l, int i) {
@@ -189,6 +168,40 @@ int main(int argc, char** argv) {
                 "%zu events met, %ld KB in all\n",
                 walks, same.tiers, same.events, fired.size(), tg / std::max(compared, 1L), tr / std::max(compared, 1L), worst,
                 rules.program().program.events.size(), rss_kb());
+
+    // members that come and go while the matcher remembers what it found, against one that looks anew each time
+    if (!arriving.empty()) {
+        Live anew(load(argv[2]));
+        Compare alike{anew, rules};
+        std::string nobody = "metis-live 1\nstage " + stages[0] + "\nquiet -\nrng 1\nfired 0\n";
+        rules.restore(nobody);
+        long came = 0, went = 0;
+        for (int k = 0; k < walks * 10; ++k) {
+            const auto& [t, m] = arriving[rng() % arriving.size()];
+            const auto here = rules.arrived();
+            if (std::find(here.begin(), here.end(), std::make_pair(t, m)) == here.end()) {
+                rules.arrive(t, m);
+                ++came;
+            } else if (rng() % 3 == 0) {     // what is held of it goes first, as a host must
+                std::vector<std::string> off;
+                for (const auto& [a, c] : rules.named_counts())
+                    if (("," + a.substr(a.find('(') + 1, a.size() - a.find('(') - 2) + ",").find("," + m + ",") != std::string::npos)
+                        off.push_back("-" + a + " " + std::to_string(c));
+                rules.apply(off);
+                rules.arrive(t, m);          // again, alike: nothing changes
+                try { rules.leave(m); ++went; } catch (const std::invalid_argument&) {}   // it brought something
+            }
+            try { rules.apply({"+" + pool[rng() % pool.size()]}); } catch (const std::invalid_argument&) {}  // of one not here
+            alike("remembered", (anew.restore(rules.snapshot()), anew.enabled()), rules.enabled());
+            if (rng() % 2) rules.step();
+            if (rng() % 8 == 0) rules.restore(rules.snapshot());
+            if (k % 50 == 49) rules.reset();
+            anew.restore(rules.snapshot());
+            alike("remembered", anew.enabled(), rules.enabled());
+        }
+        for (const auto& [t, m] : arriving) rules.arrive(t, m);      // all here again, for what follows
+        std::printf("churn   %ld came, %ld went, %ld events enabled: the same\n", came, went, alike.events);
+    }
 
     Counts ca, cb;
     for (const auto& s : all) {

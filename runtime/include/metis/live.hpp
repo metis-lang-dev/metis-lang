@@ -179,8 +179,9 @@ class Live {
         std::vector<std::pair<int, double>> ws;
         if (stage_ == kDone) return ws;
         std::vector<int> cand;
+        const Counts now = counts();
         for (int tier = 0; tier < 2; ++tier) {
-            candidates(stage_, tier, counts(), cand);
+            candidates(stage_, tier, now, cand);
             for (int i : cand) {
                 const Event& e = lp_.program.events[i];
                 if (is_masked(i, e)) continue;
@@ -188,7 +189,7 @@ class Live {
                 const double w = n ? e.weight * n : 0.0;
                 if (w > 0) ws.emplace_back(i, w);
             }
-            if (!ws.empty() && policy_ && tier == 0) policy_(stage_, counts(), ws);
+            if (!ws.empty() && policy_ && tier == 0) policy_(stage_, now, ws);
             if (!ws.empty()) return ws;
         }
         return ws;
@@ -218,7 +219,8 @@ class Live {
     // one exogenous row from do-lines; throws std::invalid_argument on a
     // malformed line (nothing applied then)
     LiveEvent apply(const std::vector<std::string>& lines) {
-        std::map<std::string, int> before = named_counts(), after = before;
+        struct Change { int before, after; };
+        std::map<std::string, Change> changes;       // only what the lines name
         LiveEvent ev;
         ev.kind = "exo";
         for (const auto& line : lines) {
@@ -226,25 +228,37 @@ class Live {
             std::string atom;
             int n;
             parse_do_line(line, sign, atom, n);
-            const int have = after.count(atom) ? after[atom] : 0;
-            after[atom] = sign == '+' ? have + n : std::max(0, have - n);
+            auto it = changes.find(atom);
+            if (it == changes.end()) {
+                const auto id = lp_.atoms.ids.find(atom);
+                const auto held = id == lp_.atoms.ids.end() ? counts_.end() : counts_.find(id->second);
+                const int have = held == counts_.end() ? 0 : held->second;
+                it = changes.emplace(atom, Change{have, have}).first;
+            }
+            int& have = it->second.after;
+            have = sign == '+' ? have + n : std::max(0, have - n);
             ev.ops.push_back(std::string(1, sign) + atom +
                              (n != 1 ? " " + std::to_string(n) : ""));
         }
-        for (const auto& [a, n] : after) {   // after holds every atom of before
-            const int d = n - (before.count(a) ? before[a] : 0);
+        std::vector<std::pair<Atom, int>> now;
+        for (const auto& [a, c] : changes) {
+            const int d = c.after - c.before;
             if (d < 0) ev.consume.emplace_back(a, -d);
             else if (d > 0) ev.produce.emplace_back(a, d);
+            if (d == 0) continue;
+            const Atom id = lp_.atoms.get(a);
+            if (c.after > 0) admit(id);
+            now.emplace_back(id, c.after);
         }
         ev.name = ev.ops.empty() ? "tick" : "do";
         for (const auto& op : ev.ops) ev.name += " " + op;
-        std::map<Atom, int> counts;
-        for (const auto& [a, n] : after)
-            if (n > 0) counts[lp_.atoms.get(a)] = n;
-        admit(counts);
         if (stage_ == kDone)                 // a tick revives (G6)
             stage_ = quiet_stage_ != -2 ? quiet_stage_ : lp_.program.init_stage;
-        set_counts_(std::move(counts));
+        for (const auto& [a, n] : now) {
+            if (n > 0) counts_[a] = n;
+            else counts_.erase(a);
+            sync_dense_(a);
+        }
         ev.stage = stage_;
         ++fired_;
         return ev;
@@ -465,9 +479,12 @@ class Live {
     // a state holds no atom over a member nobody declared
     void admit(const std::map<Atom, int>& counts) {
         if (!matcher_) return;
-        for (const auto& [a, n] : counts)
-            if (const std::string why = matcher_->refuse(a); !why.empty())
-                throw std::invalid_argument(why);
+        for (const auto& [a, n] : counts) admit(a);
+    }
+    void admit(Atom a) {
+        if (!matcher_) return;
+        if (const std::string why = matcher_->refuse(a); !why.empty())
+            throw std::invalid_argument(why);
     }
 
     // a stage by name when its name is unique and not empty (a wire
@@ -554,8 +571,8 @@ class Live {
         }
         for (const auto& [a, n] : e.consume) counts_[a] -= n;
         for (const auto& [a, n] : e.produce) counts_[a] += n;
-        for (auto it = counts_.begin(); it != counts_.end();)
-            it = it->second > 0 ? std::next(it) : counts_.erase(it);
+        for (const auto& [a, n] : e.consume)
+            if (auto it = counts_.find(a); it != counts_.end() && it->second <= 0) counts_.erase(it);
         for (const auto& [a, n] : e.consume) sync_dense_(a);
         for (const auto& [a, n] : e.produce) sync_dense_(a);
         if (e.post >= 0) stage_ = e.post;
