@@ -873,7 +873,10 @@ echo "== 32. a pred's marks (spec 00 §pred, spec 21): carried, never read by th
   done
   sed 's/: w @kept @held\./: w @kept @w 2./' marks.llp > "$WORK/marks_w.llp"
   "$ROOT/src/metisc" --wire "$WORK/marks_w.llp" > "$WORK/marks_w.out" 2>&1 && { echo "marks: @w on a pred was taken"; exit 1; }
-  grep -q "are marks of a rule or a link, not of a pred" "$WORK/marks_w.out" || { cat "$WORK/marks_w.out"; exit 1; } ) || exit 1
-echo "MARKS carried; the program the same without them; @w on a pred refused"
+  grep -q "are marks of a rule or a link, not of a pred" "$WORK/marks_w.out" || { cat "$WORK/marks_w.out"; exit 1; }
+  sed 's/: w @kept @held\./: w @kept @held @kept./' marks.llp > "$WORK/marks_2.llp"
+  "$ROOT/src/metisc" --wire "$WORK/marks_2.llp" > "$WORK/marks_2.out" 2>&1 && { echo "marks: a repeated mark was taken"; exit 1; }
+  grep -q "the mark @kept twice" "$WORK/marks_2.out" || { cat "$WORK/marks_2.out"; exit 1; } ) || exit 1
+echo "MARKS carried; the program the same without them; @w on a pred refused; a mark repeated refused"
 
 echo "ALL GATES GREEN"
