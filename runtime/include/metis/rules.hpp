@@ -307,6 +307,12 @@ class Matcher {
         }
         found_.resize(rs_.rules.size());
         held_.resize(rs_.preds.names.size());
+        readers_.resize(rs_.preds.names.size());
+        for (size_t i = 0; i < rs_.rules.size(); ++i)
+            for (const auto* side : {&rs_.rules[i].consume, &rs_.rules[i].persist})
+                for (const Pattern& p : *side)
+                    if (readers_[p.pred].empty() || readers_[p.pred].back() != static_cast<int>(i))
+                        readers_[p.pred].push_back(static_cast<int>(i));
     }
 
     const RuleSet& rules() const { return rs_; }
@@ -468,6 +474,11 @@ class Matcher {
         std::vector<Atom> atoms;
         uint64_t at = 0;
     };
+    // a predicate's atoms changed: what the rules that read it found is to be looked for again
+    void moved(uint32_t pred) {
+        if (pred < readers_.size())
+            for (int rule : readers_[pred]) found_[rule].stale = true;
+    }
     // a predicate's atoms by the constant at each argument, once it holds many: a join looks only at those that agree
     // with what is bound (a few are quicker to scan than to index). Beside Held, which every step reads for every rule.
     using ByArg = std::vector<std::unordered_map<Const, std::vector<Atom>>>;
@@ -508,6 +519,7 @@ class Matcher {
             const auto& pa = parsed(a);
             held_drop(pa.pred, held(pa.pred), a, pa.args);
             Held& h = held(pa.pred);
+            if (h.at != now) moved(pa.pred);
             h.at = clock_ = now;
         };
         for (const auto& [a, n] : counts) {
@@ -518,6 +530,7 @@ class Matcher {
                 const auto& pa = parsed(a);
                 Held& h = held(pa.pred);
                 held_add(pa.pred, h, a, pa.args);
+                if (h.at != now) moved(pa.pred);
                 h.at = clock_ = now;
             }
             next_.push_back(a);
@@ -530,17 +543,12 @@ class Matcher {
     struct Found {
         std::vector<int> events;
         uint64_t at = 0;             // 0: never looked for
+        bool stale = false;          // a predicate it reads has changed since
     };
     const std::vector<int>& matches(int rule) {
-        const Rule& r = rs_.rules[rule];
         Found& f = found_[rule];
-        bool stands = f.at > 0 && f.at >= members_at_;
-        for (const auto* side : {&r.consume, &r.persist})
-            for (const Pattern& p : *side) {
-                const Held& h = held(p.pred);
-                if (h.at > f.at) stands = false;
-            }
-        if (stands) return f.events;
+        if (f.at > 0 && f.at >= members_at_ && !f.stale) return f.events;
+        f.stale = false;
         f.events.clear();
         match(rule, f.events);
         std::sort(f.events.begin(), f.events.end());
@@ -823,6 +831,7 @@ class Matcher {
     std::vector<Held> held_;
     std::vector<std::unique_ptr<ByArg>> index_;              // ... and by argument, where many                                 // ... by predicate
     std::vector<Found> found_;                               // by rule
+    std::vector<std::vector<int>> readers_;                  // by predicate: the rules that consume or read it
     std::vector<Const> bind_, key_;                          // the join's bindings, a guard's key
     std::vector<uint32_t> trail_;                            // the variables bound, in order
     std::vector<const Pattern*> todo_, guards_;              // the atoms, the guards to join
