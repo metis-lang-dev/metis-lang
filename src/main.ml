@@ -487,7 +487,7 @@ let carried_init c =
       | Some i -> not (List.exists (fun x -> List.mem x case's)
                          (String.split_on_char ',' (String.sub a (i + 1) (String.length a - i - 2))))) c.c_init
 
-let wire_file ?manifest ?(rules = false) ?members program extensions =
+let wire_file ?manifest ?(rules = false) ?(rows = false) ?members program extensions =
   let c = embedded_case program in
   let load p = Compile.resolve_includes (Parser.parse_file p)
       (Filename.dirname p) in
@@ -502,9 +502,10 @@ let wire_file ?manifest ?(rules = false) ?members program extensions =
       (cat, ports, past) extensions in
   let cat = match members with
     | Some m -> Catalog.with_members cat m
-    | None -> if rules then cat else peopled c cat in
+    | None -> if rules || rows then cat else peopled c cat in
   List.iter print_endline
-    (if rules then Rules.lines cat ports (carried_init c) c.c_steps
+    (if rows then Rules.rows cat
+     else if rules then Rules.lines cat ports (carried_init c) c.c_steps
      else Wire.artifact_lines cat ports (Ground.ground cat c.c_init) c.c_steps)
 
 (* the case's #query atoms in source order, each once (c_queries is built by prepending) *)
@@ -598,12 +599,12 @@ let members_arg s = match String.index_opt s '=' with
                  (String.split_on_char ',' (String.sub s (i + 1) (String.length s - i - 1))))
   | None -> failwith ("--members: want TYPE=a,b, got " ^ s)
 
-let rec wire_args ?manifest ?rules ?members program exts = function
-  | [] -> wire_file ?manifest ?rules ?members program (List.rev exts)
-  | "--extension" :: e :: rest -> wire_args ?manifest ?rules ?members program (e :: exts) rest
-  | "--manifest" :: m :: rest -> wire_args ~manifest:m ?rules ?members program exts rest
+let rec wire_args ?manifest ?rules ?rows ?members program exts = function
+  | [] -> wire_file ?manifest ?rules ?rows ?members program (List.rev exts)
+  | "--extension" :: e :: rest -> wire_args ?manifest ?rules ?rows ?members program (e :: exts) rest
+  | "--manifest" :: m :: rest -> wire_args ~manifest:m ?rules ?rows ?members program exts rest
   | "--members" :: m :: rest ->
-    wire_args ?manifest ?rules ~members:(Option.value ~default:[] members @ [ members_arg m ])
+    wire_args ?manifest ?rules ?rows ~members:(Option.value ~default:[] members @ [ members_arg m ])
       program exts rest
   | a :: _ -> failwith ("--wire: unknown argument " ^ a)
 
@@ -612,6 +613,8 @@ let () =
   | _ :: "--wire" :: program :: rest -> wire_args program [] rest
   (* spec 21: the rules as written, for the matching runtime *)
   | _ :: "--rules" :: program :: rest -> wire_args ~rules:true program [] rest
+  (* spec 21 §4: what it says under its interfaces, for a host that reads it *)
+  | _ :: "--rows" :: program :: rest -> wire_args ~rows:true program [] rest
   | [_; "--levels"; manifest] ->
     (* spec/16 amendment 1: the declarations the manifest's levels: block generates for its program, one per line
        (the parity golden: metispy's catalog.level_decls prints the same) *)

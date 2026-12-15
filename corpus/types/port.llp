@@ -1,0 +1,18 @@
+% what one program says in another's terms, under an interface, with no rule that reads it: --rows (spec 21 §4)
+catalog port 1.
+layers (dyn).
+stages (act).
+type deed {begin end}.
+type kind {airing heating}.
+bwd applies(deed, kind).
+applies(begin, airing). applies(end, airing).
+type verb open.
+type offered < verb open.
+type own < verb open.
+bwd does(verb, deed, kind).
+bwd fits(verb).
+fits(V) :- does(V, D, K), applies(D, K).
+interface offering (offered) : one does fits.
+type fan_verb < offered {on off}.
+type fan_own < own {query}.
+does(on, begin, airing). does(off, end, airing).

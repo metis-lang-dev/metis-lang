@@ -7,6 +7,10 @@
 
 val lines : Catalog.t -> Compile.ports -> (string * int) list -> int -> string list
 
+(* `metisc --rows P`: what a program says under its interfaces, with no rule of it: each interface, the types under its
+   type, and the rows of its predicates. A host reads a plugin's port by them (spec 21 §4) *)
+val rows : Catalog.t -> string list
+
 (* a wire's file in a bundle: rules.wire, or ground.wire *)
 val file : string list -> string
 

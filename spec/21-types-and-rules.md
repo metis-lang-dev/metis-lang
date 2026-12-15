@@ -88,6 +88,17 @@ side: `switching` and `unlocking`, each with its row. This is Horn logic, not a 
 rows counted are the distinct ones the member stands in, the inherited ones included. `one` before a name is the mark; a
 predicate of that name can still be asked for, last in the list.
 
+**`metisc --rows P` writes what a program says under its interfaces**, for a host that reads it: a plugin states what its
+verbs are in another program's terms, and no rule of either need use those rows (the rule wire has only the tables a rule
+uses). One record a line:
+
+    W 1                                       the format
+    E interface type pred…                    each interface, its type, the predicates it asks for
+    T type parent|- closed|open|base own…     the types under those, in declaration order
+    H pred            h cell…                 the predicates' rows, sorted, as in the rule wire
+
+A program whose rows are not complete is refused, as everywhere. It is no program: it has no key and nothing runs it.
+
 ## 5. The rule wire
 
 `metisc --rules P [--extension E]…` writes the program as its rules. One record a line:

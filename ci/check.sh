@@ -829,6 +829,12 @@ done
 "$ROOT/src/metisc" --run "$ROOT/corpus/types/case.llp" | grep -q '^Q rang(k2) 1/1$' || { echo "types: case.llp"; exit 1; }
 "$ROOT/src/metisc" --rules "$ROOT/corpus/types/case.llp" > "$WORK/c.rules"
 grep -q '^A free(T) 1$' "$WORK/c.rules" && ! grep -q 'k[12]' "$WORK/c.rules" || { cat "$WORK/c.rules"; exit 1; }
+# what a program says under its interfaces, with no rule that reads it
+"$ROOT/src/metisc" --rows "$ROOT/corpus/types/port.llp" > "$WORK/port.rows"
+diff -u "$ROOT/corpus/goldens/port_rows.txt" "$WORK/port.rows"
+"$ROOT/src/metisc" --rows "$ROOT/corpus/types/declared.llp" > "$WORK/port.no" 2>&1 \
+  && { echo "rows: a program with no interface gave some"; exit 1; }
+grep -q "no interface is declared" "$WORK/port.no" || { cat "$WORK/port.no"; exit 1; }
 # one desk, two agents (spec 21 §7): consent and outcome are written once over `act`, each agent puts its types under it
 ( cd "$ROOT/corpus/types/concern"
   set -- desk.llp --extension home.llp --extension bookings.llp

@@ -9,13 +9,42 @@ let section tag = function
 
 let pairs l = List.concat_map (fun (a, b) -> [ a; b ]) l
 
+let refuse (cat : Catalog.t) =
+  List.iter (fun check -> match check cat with
+      | [] -> ()
+      | fs -> raise (Catalog.Catalog_error fs)) [ Catalog.incomplete; Interfaces.check ]
+
+(* an open type has one row standing for its run-time members, `*t`: they
+   differ in nothing a static clause can say *)
+let tables (cat : Catalog.t) wanted =
+  let own t cs = match List.assoc_opt t cat.k_tree with
+    | Some (_, true, _) -> cs @ [ "*" ^ t ] | _ -> cs in
+  List.concat_map (fun (p, rows) ->
+      Printf.sprintf "H %s" p :: List.map (fun r -> "h " ^ String.concat " " r) rows)
+    (Tables.rows ~clauses:(Catalog.static_world ~own cat)
+       ~sigs:(cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types)
+       ~members:(Catalog.members ~own cat.k_tree) wanted)
+
+let types bases (cat : Catalog.t) keep =
+  List.filter_map (fun (t, (parent, opened, cs)) ->
+      if not (keep t) then None else
+        Some ("T " ^ String.concat " " (t :: Option.value ~default:"-" parent
+                                        :: (if not opened then "closed" else if List.mem t bases then "base" else "open") :: cs)))
+    cat.k_tree
+
+let rows (cat : Catalog.t) =
+  refuse cat;
+  if cat.k_interfaces = [] then failwith "no interface is declared: it names the rows there are to write";
+  let tops = List.map (fun (_, t, _, _) -> t) cat.k_interfaces in
+  let inside t = List.exists (fun top -> Catalog.under cat.k_tree t top) tops in
+  [ Printf.sprintf "# metis rows \xe2\x80\x94 catalog %s v%d; GENERATED, do not edit." cat.k_name cat.k_version;
+    "W 1" ]
+  @ List.map (fun (n, t, ps, _) -> String.concat " " ("E" :: n :: t :: ps)) cat.k_interfaces
+  @ types (Interfaces.bases cat) cat inside
+  @ tables cat (List.sort_uniq compare (List.concat_map (fun (_, _, ps, _) -> ps) cat.k_interfaces))
+
 let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
-  (match Catalog.incomplete cat with
-   | [] -> ()
-   | fs -> raise (Catalog.Catalog_error fs));
-  (match Interfaces.check cat with
-   | [] -> ()
-   | fs -> raise (Catalog.Catalog_error fs));
+  refuse cat;
   let start = Catalog.start cat init in
   (match Catalog.unknown_member cat start with
    | None -> ()
@@ -54,15 +83,6 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
       | Catalog.PSchema s -> List.map fst s.cs_guards
       | Catalog.PLink l -> List.map fst l.ls_guards
       | Catalog.PHorn _ -> []) cat.k_entries) in
-  (* an open type has one row standing for its run-time members, `*t`: they
-     differ in nothing a static clause can say *)
-  let own t cs = match List.assoc_opt t cat.k_tree with
-    | Some (_, true, _) -> cs @ [ "*" ^ t ] | _ -> cs in
-  let tables = List.concat_map (fun (p, rows) ->
-      Printf.sprintf "H %s" p :: List.map (fun r -> "h " ^ String.concat " " r) rows)
-      (Tables.rows ~clauses:(Catalog.static_world ~own cat)
-         ~sigs:(cat.k_sigs @ List.map (fun (t, _) -> (":" ^ t, [ t ])) cat.k_types)
-         ~members:(Catalog.members ~own cat.k_tree) guarded) in
   let port kind names = List.map (fun n -> Printf.sprintf "B %s %s" kind n)
       (List.sort compare names) in
   [ Printf.sprintf "# metis rule-wire artifact \xe2\x80\x94 catalog %s v%d; \
@@ -73,11 +93,9 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
   @ port "in" ports.p_inputs @ port "out" ports.p_outputs
   @ port "guard" (List.map fst ports.p_guards)
   @ port "weight" (List.map fst ports.p_weights)
-  @ List.map (fun (t, (parent, opened, cs)) ->
-      "T " ^ String.concat " " (t :: Option.value ~default:"-" parent
-                                :: (if not opened then "closed" else if List.mem t bases then "base" else "open") :: cs)) cat.k_tree
+  @ types bases cat (fun _ -> true)
   @ List.map (fun (p, _) -> "P " ^ String.concat " " (p :: List.assoc p cat.k_sigs)) cat.k_preds
-  @ tables @ rules
+  @ tables cat guarded @ rules
   @ List.map (fun (a, n) -> Printf.sprintf "A %s %d" a n) (List.sort compare (Catalog.brought cat init))
   @ [ "I" ^ String.concat "" (List.map (fun (a, n) -> Printf.sprintf " %s %d" a n)
                                 (List.sort compare start));
