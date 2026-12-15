@@ -110,7 +110,13 @@ Doc lines attach to the NEXT rule or link; they are part of the AST
                      ~ = complement)
     link        ::= [docs] "qui" ident "[" ident "]" ":"
                      ident ["*" atom ("*" atom)*] "-o"
-                     ident ["*" atom ("*" atom)*] "."
+                     ident ["*" atom ("*" atom)*]
+                     ["@w" num] ["@first"] "."
+                     (`@w`: its odds against the links it is drawn
+                     with, 1 when left out; a number, never a port.
+                     `@first`: it goes before the stage's links that
+                     have no such mark, 06-sampler-wire §4: an order,
+                     no chance)
     hornfact    ::= atom "."
     hornrule    ::= atom ":-" (atom | typed) ("," (atom | typed))* "."
 

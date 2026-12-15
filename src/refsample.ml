@@ -12,6 +12,11 @@ let sm_unit state =
   let z = Int64.shift_right_logical (sm_next state) 11 in
   Int64.to_float z *. (1.0 /. 9007199254740992.0)
 
+(* the tiers of a step, in order: a stage's clauses, its links marked `@first`, its other links *)
+let tiers = [ 0; 1; 2 ]
+let tier_of (ev : Ground.event) =
+  if ev.ev_post = None then 0 else if ev.ev_first then 1 else 2
+
 type event_row = { kind : [`Clause | `Link]; stage : string;
                    ev : Ground.event }
 
@@ -74,10 +79,10 @@ let run_trace_pick (prog : Ground.program) steps seed
   (try
      for _ = 1 to steps do
        if !stage = "(done)" then raise Exit;
-       let cands kind =
+       let cands tier =
          let out = ref [] in
          Array.iteri (fun i r ->
-             if r.kind = kind && r.stage = !stage then begin
+             if tier_of r.ev = tier && r.stage = !stage then begin
                let n = transition_count r.ev counts in
                if n > 0 then begin
                  let w = r.ev.Ground.ev_weight
@@ -87,9 +92,7 @@ let run_trace_pick (prog : Ground.program) steps seed
              end)
            events;
          List.rev !out in
-       let ws = match cands `Clause with
-         | [] -> cands `Link
-         | ws -> ws in
+       let ws = List.fold_left (fun ws t -> if ws = [] then cands t else ws) [] tiers in
        (match ws with
         | [] -> stage := "(done)"
         | _ ->

@@ -289,8 +289,16 @@ let link_def p =
     if peek p = Some (Punct '*') then begin
       ignore (next p); star_list p atom
     end else [] in
+  let lweight = if peek p <> Some AtW then None else begin
+      ignore (next p);
+      match weight_expr p with
+      | WVal w -> Some w
+      | WRef r -> fail "a link's '@w' is a number: '%s' is a port (link %s)" r.factor lname
+    end in
+  let lfirst = peek p = Some AtFirst in
+  if lfirst then ignore (next p);
   punct p '.';
-  { lname; llayer; ldoc; lpre; lpre_atoms; lpost; lpost_atoms }
+  { lname; llayer; ldoc; lpre; lpre_atoms; lpost; lpost_atoms; lweight; lfirst }
 
 let type_consts p =
   punct p '{';

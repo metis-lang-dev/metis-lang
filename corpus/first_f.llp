@@ -1,0 +1,30 @@
+% corpus: a marked link in the factored class (spec 01 step 1): both links can go once the stage is quiet; the marked
+% one does, and the other only where its atom is not there. Which one went shows in the odds of what follows.
+catalog first_f 1.
+layers (dyn).
+stages (act after rest).
+namespace w produce (dyn).
+pred grave : w.
+pred round : w.
+pred told : w.
+pred stuck : w.
+pred good : w.
+pred bad : w.
+%% judged
+qui judge [dyn] : act * round -o after * stuck.
+%% or told all the same, three times in four
+qui tell_late [dyn] : act * round -o after * told @w 3.
+%% what is grave is told first
+qui tell_first [dyn] : act * grave -o after * told @first.
+stage after {
+  %% told, it mostly ends well
+  told_good [dyn] : told -o good @w 3.
+  %% and sometimes badly
+  told_bad [dyn] : told -o bad.
+  %% judged, it mostly ends badly
+  stuck_bad [dyn] : stuck -o bad @w 4.
+  %% and sometimes well
+  stuck_good [dyn] : stuck -o good.
+}
+%% nothing is left
+qui over [dyn] : after -o rest.

@@ -89,14 +89,15 @@ let emit (prog : Ground.program) steps hooks unknowns =
           | Some d -> Some (ev, d) | None -> None)
         (List.assoc stage prog.stages) in
     let is_link = (clause_cands = []) in
+    let links first =
+      List.filter_map (fun (ev : Ground.event) ->
+          if ev.ev_pre <> Some stage || ev.ev_first <> first then None
+          else match deps ev with
+            | Some d -> Some (ev, d) | None -> None)
+        prog.links in
     let cands =
       if not is_link then clause_cands
-      else
-        List.filter_map (fun (ev : Ground.event) ->
-            if ev.ev_pre <> Some stage then None
-            else match deps ev with
-              | Some d -> Some (ev, d) | None -> None)
-          prog.links in
+      else match links true with [] -> links false | l -> l in
     if cands = [] then None                     (* done tier *)
     else begin
       if is_link then begin

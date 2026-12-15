@@ -56,6 +56,7 @@ struct Rule {
     std::vector<std::pair<Term, Term>> distinct;
     std::string factor;              // the weight port, "" when static
     bool complement = false;
+    bool first = false;              // a link marked `@first`
     std::vector<Term> factor_args;
 };
 
@@ -240,8 +241,9 @@ inline bool read_rule_record(const std::string& tag, std::istringstream& ls, Rul
         b.after = tok.substr(tok.find_first_of(",)", at));
         b.type = sig.at(arg);
         rs.brought.push_back(std::move(b));
-    } else if (tag == "R") {
+    } else if (tag == "R" || tag == "F") {   // F: a link marked `@first`
         Rule r;
+        r.first = tag == "F";
         ls >> r.stage >> r.post >> r.weight >> r.name;
         std::unordered_map<std::string, uint32_t> vars;
         auto term = [&](const std::string& s) {
@@ -297,10 +299,10 @@ class Matcher {
     // the tables it appends to are the loaded program's: they outlive it
     Matcher(RuleSet rs, Program& program, std::vector<WeightRef>& refs, Interner& atoms)
         : rs_(std::move(rs)), program_(program), refs_(refs), atoms_(atoms),
-          by_tier_(program.stage_names.size() * 2) {
+          by_tier_(program.stage_names.size() * kTiers) {
         for (size_t i = 0; i < rs_.rules.size(); ++i) {
             const Rule& r = rs_.rules[i];
-            by_tier_.at(r.stage * 2 + (r.post >= 0)).push_back(static_cast<int>(i));
+            by_tier_.at(r.stage * kTiers + tier_of(r.post, r.first)).push_back(static_cast<int>(i));
         }
         found_.resize(rs_.rules.size());
         held_.resize(rs_.preds.names.size());
@@ -375,11 +377,11 @@ class Matcher {
     }
 
     // the events of (stage, tier) whose atoms `counts` all holds, in the
-    // normative order; tier 0 = clauses, 1 = links
+    // normative order
     void candidates(int stage, int tier, const Counts& counts, std::vector<int>& out) {
         hold(counts);
         out.clear();
-        for (int i : by_tier_[stage * 2 + tier]) {
+        for (int i : by_tier_[stage * kTiers + tier]) {
             const std::vector<int>& f = matches(i);
             out.insert(out.end(), f.begin(), f.end());
         }
@@ -721,13 +723,14 @@ class Matcher {
         }
         e.stage = r.stage;
         e.post = r.post;
+        e.first = r.first;
         e.weight = r.weight;
         e.consume = atoms_of(r.consume);
         e.produce = atoms_of(r.produce);
         e.persist = atoms_of(r.persist);
         o.line = canonical::body_of(e, atoms_);
         if (r.post >= 0)
-            o.line = program_.stage_names[r.stage] + " " + program_.stage_names[r.post] + " ; " + o.line;
+            o.line = (r.first ? "f " : "l ") + program_.stage_names[r.stage] + " " + program_.stage_names[r.post] + " ; " + o.line;
         WeightRef ref;
         ref.factor = r.factor;
         ref.complement = r.complement;
@@ -759,7 +762,7 @@ class Matcher {
     Program& program_;
     std::vector<WeightRef>& refs_;
     Interner& atoms_;
-    std::vector<std::vector<int>> by_tier_;                  // stage * 2 + tier -> rules
+    std::vector<std::vector<int>> by_tier_;                  // stage * kTiers + tier -> rules
     std::vector<Parsed> parsed_;                             // by atom id
     uint64_t clock_ = 1;                                     // moves when the state or the members do
     uint64_t members_at_ = 0;                                // the members' last change

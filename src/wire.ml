@@ -99,6 +99,8 @@ let wsection (ports : Compile.ports) (ev : Ground.event) =
            " " ^ (match List.assoc_opt a subst with
                | Some c -> c | None -> a)) r.Compile.w_args))
 
+let needs_first = "B needs first"
+
 let artifact_lines (cat : Catalog.t) (ports : Compile.ports)
     (prog : Ground.program) steps =
   let names = List.map fst prog.stages in
@@ -117,8 +119,11 @@ let artifact_lines (cat : Catalog.t) (ports : Compile.ports)
       (List.sort compare (List.map fst ports.p_guards))
     @ List.map (fun n -> "B weight " ^ n)
       (List.sort compare (List.map fst ports.p_weights)) in
+  (* a runtime from before the mark stops at a record it does not know, and runs what it has: it refuses this one *)
+  let manifest = manifest @ (if List.exists (fun (ev : Ground.event) -> ev.ev_first) prog.Ground.links
+                             then [ needs_first ] else []) in
   let event stage post (ev : Ground.event) =
-    Printf.sprintf "E %d %d %s %s%s%s" stage post (weight_text ev.ev_weight)
+    Printf.sprintf "%s %d %d %s %s%s%s" (if ev.ev_first then "F" else "E") stage post (weight_text ev.ev_weight)
       (String.map (fun c -> if c = ' ' then '_' else c) ev.ev_name)
       (sections ev) (wsection ports ev) in
   (* tail-recursive map and append: the stdlib's List.map and (@) are

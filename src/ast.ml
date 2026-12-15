@@ -28,7 +28,9 @@ type stage_d = { sname : string; srules : rule list }
 type link_d = {
   lname : string; llayer : string; ldoc : string;
   lpre : string; lpre_atoms : atom list;
-  lpost : string; lpost_atoms : atom list }
+  lpost : string; lpost_atoms : atom list;
+  lweight : float option;   (* `@w 3`: its odds against the links it is drawn with *)
+  lfirst : bool }   (* `@first`: before the stage's other links *)
 
 type port_kind = Weight | Guard | Input | Output
 
@@ -198,7 +200,9 @@ let decl_line = function
       else l.lpre ^ " * " ^ atoms_str l.lpre_atoms in
     let post = if l.lpost_atoms = [] then l.lpost
       else l.lpost ^ " * " ^ atoms_str l.lpost_atoms in
-    Printf.sprintf "qui %s [%s] : %s -o %s." l.lname l.llayer pre post
+    Printf.sprintf "qui %s [%s] : %s -o %s%s%s." l.lname l.llayer pre post
+      (match l.lweight with Some w -> Printf.sprintf " @w %g" w | None -> "")
+      (if l.lfirst then " @first" else "")
   | DStage s -> invalid_arg ("decl_line: stage " ^ s.sname)
 
 let pretty (c : catalog) =

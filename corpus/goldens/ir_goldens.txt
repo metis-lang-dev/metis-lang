@@ -922,3 +922,45 @@ M a(g11) a(g11)#13 0.1
 Y 32 X5 X6 X7 X8 a(g00)#10 a(g01)#11 a(g10)#12 a(g11)#13 d(g00)#10 d(g01)#11 d(g10)#12 d(g11)#13 na(g00)#10 na(g00)#5 X10 na(g01)#11 na(g01)#6 X11 na(g10)#12 na(g10)#7 X12 na(g11)#13 na(g11)#8 X13 nd(g00)#10 nd(g00)#5 nd(g01)#11 nd(g01)#6 nd(g10)#12 nd(g10)#7 nd(g11)#13 nd(g11)#8
 Z 2 a(g00)#10 0 a(g10)#12 1 0.81
 .
+C first-f
+V X1 2
+V bad#1 2
+V good#1 2
+S X1 0 2
+K 3 0 0
+K 1 0 0
+W X1 2 good#1 - 1 0
+W X1 2 bad#1 - 0 1
+O good#1 2 bad#1 X1
+M good good#1 0.75
+O bad#1 2 good#1 X1
+M bad bad#1 0.25
+.
+C first-none
+V X0 2
+V X1 4
+V bad#1 2
+V good#1 2
+V stuck#0 2
+V stuck#1 2
+V told#0 2
+V told#1 2
+S X0 0 2
+K 1 0 0
+K 3 0 0
+S X1 2 told#0 stuck#0 4
+K 3 1 told#0 0
+K 1 1 told#0 0
+K 4 1 stuck#0 0
+K 1 1 stuck#0 0
+W X0 2 stuck#0 - 1 0
+W X0 2 told#0 - 0 1
+W X1 4 told#1 told#0 0 0 - -
+W X1 4 good#1 - 1 0 0 1
+W X1 4 bad#1 - 0 1 1 0
+W X1 4 stuck#1 stuck#0 - - 0 0
+O good#1 7 X0 bad#1 stuck#1 stuck#0 told#0 told#1 X1
+M good good#1 0.6125
+O bad#1 7 X0 good#1 stuck#1 stuck#0 told#0 told#1 X1
+M bad bad#1 0.3875
+.

@@ -88,7 +88,7 @@ inline Sha256 body_digest(const Program& p, const Interner& atoms) {
     lines.clear();
     for (const Event& e : p.events)
         if (e.post >= 0)
-            lines.push_back("l " + p.stage_names.at(e.stage) + " " + p.stage_names.at(e.post) +
+            lines.push_back((e.first ? "f " : "l ") + p.stage_names.at(e.stage) + " " + p.stage_names.at(e.post) +
                             " ; " + canonical::body_of(e, atoms));
     std::sort(lines.begin(), lines.end());
     for (const auto& l : lines) canonical::line(h, l);

@@ -6,7 +6,8 @@ type event = {
   ev_consume : mset; ev_produce : mset; ev_persist : mset;
   ev_weight : float;
   ev_pre : string option;
-  ev_post : string option }
+  ev_post : string option;
+  ev_first : bool }   (* a link that goes before the stage's other links *)
 
 type program = {
   stages : (string * event list) list;
@@ -190,7 +191,7 @@ let ground cat init_atoms =
                 ev_produce = multiset sc.cs_produce subst;
                 ev_persist = multiset sc.cs_persist subst;
                 ev_weight = sc.cs_weight;
-                ev_pre = None; ev_post = None } :: !cell)
+                ev_pre = None; ev_post = None; ev_first = false } :: !cell)
           substs
       | Catalog.PLink ls ->
         List.iter (fun subst ->
@@ -199,9 +200,9 @@ let ground cat init_atoms =
                 ev_consume = multiset ls.ls_consume subst;
                 ev_produce = multiset ls.ls_produce subst;
                 ev_persist = multiset ls.ls_persist subst;
-                ev_weight = 1.0;
+                ev_weight = ls.ls_weight;
                 ev_pre = Some ls.ls_pre;
-                ev_post = Some ls.ls_post } :: !links)
+                ev_post = Some ls.ls_post; ev_first = ls.ls_first } :: !links)
           (substitutions ls.ls_vars ls.ls_distinct ls.ls_guards
              cat.k_types horn)
       | Catalog.PHorn _ -> ())

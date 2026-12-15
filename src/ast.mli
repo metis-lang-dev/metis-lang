@@ -31,7 +31,9 @@ type stage_d = { sname : string; srules : rule list }
 type link_d = {
   lname : string; llayer : string; ldoc : string;
   lpre : string; lpre_atoms : atom list;
-  lpost : string; lpost_atoms : atom list }
+  lpost : string; lpost_atoms : atom list;
+  lweight : float option;   (* `@w 3`: its odds against the links it is drawn with *)
+  lfirst : bool }   (* `@first`: before the stage's other links *)
 
 type port_kind = Weight | Guard | Input | Output
 

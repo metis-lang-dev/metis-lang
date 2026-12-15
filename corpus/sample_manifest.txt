@@ -39,3 +39,12 @@ init eros(hermia,helena) 1
 steps 2
 seeds 5
 end
+case first-s
+llp first.llp
+init news(a) 1
+init news(b) 1
+init news(c) 1
+init round 1
+steps 12
+seeds 12
+end

@@ -17,7 +17,8 @@ UTF-8 text, `\n`-terminated lines:
     c <cons> ; <prod> ; <pers> ; w <weight>    clauses of the stage,
                                                lines sorted BYTEWISE
     l <pre> <post> ; <cons> ; <prod> ; <pers> ; w <weight>
-                              all links, lines sorted bytewise
+                              all links, lines sorted bytewise; one
+                              marked `@first` begins `f`, not `l`
     init-stage <name>
     i <atom>:<count>          init entries, lines sorted bytewise
 

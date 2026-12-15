@@ -10,6 +10,7 @@ type token =
   | HornSep                (* :- *)
   | Ne                     (* <> *)
   | AtW                    (* @w *)
+  | AtFirst                (* @first *)
   | Range                  (* .. *)
   | Num of string
   | Ident of string

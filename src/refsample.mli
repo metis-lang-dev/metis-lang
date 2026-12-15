@@ -26,3 +26,8 @@ val run_trace_pick : Ground.program -> int -> int
    run_trace_pick with the constant-None pick. *)
 
 val final_line : int -> string * (string * int) list -> string
+
+(* the tiers of a step, in order: a stage's clauses, its links marked `@first`, its other links; the first with an
+   event that can fire is the one drawn from *)
+val tiers : int list
+val tier_of : Ground.event -> int

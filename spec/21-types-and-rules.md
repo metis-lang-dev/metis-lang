@@ -121,6 +121,7 @@ A program whose rows are not complete is refused, as everywhere. It is no progra
     P pred type…                              a state predicate's signature
     H pred            h cell…                 a static predicate some rule uses; its rows, sorted
     R stage post weight name ; section…       a rule, or a link (post >= 0)
+    F stage post weight name ; section…       a link marked `@first`
     A atom count      what a member of an open type brings: `free(T)`, its one variable for the member
     I atom count …    S steps
 
@@ -132,6 +133,11 @@ of `t` itself; a type under `t` has its own cell and its own rows, the inherited
 member that stands at the row's position `i` (from 1), so `h *t =1` is each member of `t` with itself, where `h *t *t` is
 any two, one with itself among them. A row that another holds is left out. Only a file with such a cell is of format 2: a
 reader of format 1 would take it for a constant, and refuses the file.
+
+**A marked link.** In either wire a link marked `@first` is a record `F`, where others are `R` (here) or `E` (the ground
+wire), and the file says `B needs first`. A runtime from before the mark stops at a record it does not know and would run
+the rest without a word; a port kind it does not know it refuses. So it refuses the file. A program with no such link has
+neither, and its wire and key are what they were.
 
 **Order.** The events that may fire are found by joining the rules' atoms with the state, then with the rows. They come in
 the normative order of 01-ir-spec: by canonical line within a stage's clauses, then its links. Events of one line stand by

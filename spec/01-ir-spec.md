@@ -100,7 +100,8 @@ Per micro-step t (stage s active):
 1. Candidates = clauses of s with deps ≠ ⊥, where deps(ev) walks
    consume++persist keys in order: Const 0 → ⊥ (disabled); Const 1 →
    no dep; Var v → dep v (dedup, keep order). If none: candidates =
-   links with pre = s (same deps rule); if none → DONE (emission
+   links with pre = s that are marked `@first` (same deps rule); if
+   none: the other links with pre = s; if none → DONE (emission
    stops, counts frozen). Competing links must agree on post
    (else reject: branch-dependent stage schedule).
 2. Per candidate with a hook: base = scope atoms with env = Const 1

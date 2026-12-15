@@ -163,7 +163,7 @@ class Live {
     // list, element for element (eval-perf step 2g)
     void candidates(int stage, int tier, const Counts& counts, std::vector<int>& out) {
         if (matcher_) return matcher_->candidates(stage, tier, counts, out);
-        const TierIndex& t = tiers_[stage * 2 + tier];
+        const TierIndex& t = tiers_[stage * kTiers + tier];
         out = t.keyless;
         for (const auto& [a, n] : counts) {
             auto it = t.by_atom.find(a);
@@ -180,7 +180,7 @@ class Live {
         if (stage_ == kDone) return ws;
         std::vector<int> cand;
         const Counts now = counts();
-        for (int tier = 0; tier < 2; ++tier) {
+        for (int tier = 0; tier < kTiers; ++tier) {
             candidates(stage_, tier, now, cand);
             for (int i : cand) {
                 const Event& e = lp_.program.events[i];

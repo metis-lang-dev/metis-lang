@@ -66,12 +66,11 @@ inline State run_once(const Program& p, int steps, std::mt19937& rng,
     for (int t = 0; t < steps; ++t) {
         if (stage == kDone) break;
         int chosen = -2;
-        for (int tier = 0; tier < 2 && chosen == -2; ++tier) {
+        for (int tier = 0; tier < kTiers && chosen == -2; ++tier) {
             std::vector<std::pair<int, double>> ws;
             for (size_t i = 0; i < p.events.size(); ++i) {
                 const Event& e = p.events[i];
-                bool is_link = e.post >= 0;
-                if ((tier == 1) != is_link || e.stage != stage)
+                if (tier_of(e) != tier || e.stage != stage)
                     continue;
                 double w = e.weight * transition_count(e, counts);
                 if (w > 0) ws.emplace_back(static_cast<int>(i), w);

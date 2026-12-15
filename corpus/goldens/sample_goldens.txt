@@ -171,3 +171,55 @@ F 4 (done) eros(hermia,helena):1
 R 5 1 19
 F 5 (done) eros(hermia,helena):1
 .
+B first-s 12 85a00d1b9201e65a24b6af05300f936f3915d2af79ecb5b6e19f269b9717f991
+metis-canonical 1
+stage act
+c news(a):1 ; idea(a):1 ; - ; w 1
+c news(b):1 ; idea(b):1 ; - ; w 1
+c news(c):1 ; idea(c):1 ; - ; w 1
+stage tell
+c told(a):1 ; tired:1 ; - ; w 2
+c told(b):1 ; tired:1 ; - ; w 2
+c told(c):1 ; tired:1 ; - ; w 2
+stage rest
+f act act ; idea(a):1 ; looked:1 ; - ; w 3
+f act act ; idea(b):1 ; looked:1 ; - ; w 3
+f act tell ; idea(a):1 ; told(a):1 ; - ; w 1
+f act tell ; idea(b):1 ; told(b):1 ; - ; w 1
+l act act ; idea(a):1 ; looked:1 ; - ; w 2
+l act act ; idea(b):1 ; looked:1 ; - ; w 2
+l act act ; idea(c):1 ; looked:1 ; - ; w 2
+l act act ; round:1 ; stuck:1 ; - ; w 1
+l act rest ; stuck:1 ; - ; - ; w 1
+l tell act ; - ; - ; tired:1 ; w 1
+init-stage act
+i news(a):1
+i news(b):1
+i news(c):1
+i round:1
+E 16
+R 1 7 1 2 0 7 6 13 14
+F 1 (done) idea(c):1 looked:2
+R 2 10 1 2 0 8 3 15 7 13 12 14
+F 2 (done) looked:2 tired:1
+R 3 8 0 2 1 6 7 12 13 14
+F 3 (done) looked:3
+R 4 8 1 2 0 7 6 12 13 14
+F 4 (done) looked:3
+R 5 8 1 2 0 6 7 12 13 14
+F 5 (done) looked:3
+R 6 8 2 0 1 6 7 13 12 14
+F 6 (done) looked:3
+R 7 8 1 0 2 7 6 12 13 14
+F 7 (done) looked:3
+R 8 8 1 2 0 7 6 12 13 14
+F 8 (done) looked:3
+R 9 10 2 1 0 8 3 15 7 13 12 14
+F 9 (done) looked:2 tired:1
+R 10 12 0 2 1 8 3 15 9 4 15 12 13 14
+F 10 rest looked:1 tired:2
+R 11 8 0 1 2 7 6 12 13 14
+F 11 (done) looked:3
+R 12 10 1 2 0 9 4 15 6 13 12 14
+F 12 (done) looked:2 tired:1
+.

@@ -53,7 +53,15 @@ struct Event {                       // clause or link, one table
     int post = -1;                   // link: destination stage; -1 = clause
     std::vector<std::pair<Atom, int>> consume, produce, persist;
     double weight = 1.0;
+    bool first = false;              // a link marked `@first`
 };
+
+// the tiers of a step, in order: a stage's clauses, its links marked
+// `@first`, its other links. The first with an event that can fire is the
+// one drawn from
+constexpr int kTiers = 3;
+inline int tier_of(int post, bool first) { return post < 0 ? 0 : first ? 1 : 2; }
+inline int tier_of(const Event& e) { return tier_of(e.post, e.first); }
 
 struct Program {
     std::vector<std::string> stage_names;
@@ -107,7 +115,7 @@ inline double transition_count(const Event& e, const std::vector<int>& dense) {
 }
 
 // -- the rarest-atom tier index (filter.py / lolli lineage) ---------------
-// per (stage, kind) — index stage * 2 + kind, kind 1 = links — events
+// per (stage, tier) — index stage * kTiers + tier — events
 // keyed by their least-common consume atom, so a state only inspects
 // possibly-enabled candidates: pure pruning of zero-weight candidates (an
 // event whose consume atoms are absent weighs 0 in the scan too).
@@ -120,16 +128,16 @@ struct TierIndex {
 
 inline std::vector<TierIndex> build_tiers(const Program& p) {
     int nstages = static_cast<int>(p.stage_names.size());
-    std::vector<TierIndex> tiers(static_cast<size_t>(nstages) * 2);
-    for (int kind = 0; kind < 2; ++kind) {
+    std::vector<TierIndex> tiers(static_cast<size_t>(nstages) * kTiers);
+    for (int kind = 0; kind < kTiers; ++kind) {
         std::unordered_map<Atom, int> freq;
         for (const auto& e : p.events)
-            if ((e.post >= 0) == (kind == 1))
+            if (tier_of(e) == kind)
                 for (const auto& [a, n] : e.consume) freq[a] += 1;
         for (size_t i = 0; i < p.events.size(); ++i) {
             const Event& e = p.events[i];
-            if ((e.post >= 0) != (kind == 1)) continue;
-            TierIndex& t = tiers[e.stage * 2 + kind];
+            if (tier_of(e) != kind) continue;
+            TierIndex& t = tiers[e.stage * kTiers + kind];
             if (e.consume.empty()) {
                 t.keyless.push_back(static_cast<int>(i));
                 continue;
@@ -171,8 +179,8 @@ using Dist = std::unordered_map<State, double, StateHash>;
 using Policy = std::function<void(
     int stage, const Counts&, std::vector<std::pair<int, double>>&)>;
 
-// the events that may fire in a state, by (stage, tier): tier 0 = clauses,
-// 1 = links. Every event left out weighs 0 there.
+// the events that may fire in a state, by (stage, tier). Every event left out
+// weighs 0 there.
 using Candidates = std::function<void(
     int stage, int tier, const Counts&, std::vector<int>& out)>;
 
@@ -259,7 +267,7 @@ class ForwardProjection {
     std::vector<std::pair<int, double>> choice_(
         int stage, const Counts& counts) const {
         if (stage == kDone) return {{-1, 1.0}};
-        for (int tier = 0; tier < 2; ++tier) {
+        for (int tier = 0; tier < kTiers; ++tier) {
             std::vector<std::pair<int, double>> ws;
             std::vector<int> found;
             candidates_(stage, tier, counts, found);
@@ -316,7 +324,7 @@ class ForwardProjection {
     static Candidates by_tiers(const Program& p) {
         auto tiers = std::make_shared<const std::vector<TierIndex>>(build_tiers(p));
         return [tiers](int stage, int tier, const Counts& counts, std::vector<int>& out) {
-            const TierIndex& t = (*tiers)[stage * 2 + tier];
+            const TierIndex& t = (*tiers)[stage * kTiers + tier];
             out = t.keyless;
             for (const auto& [a, n] : counts) {
                 if (n <= 0) continue;

@@ -89,10 +89,11 @@ inline GoldenResult run_goldens(const std::string& path) {
             int n;
             ls >> n >> prog.init_stage;
             prog.stage_names.assign(n, "");
-        } else if (tag == "E") {
+        } else if (tag == "E" || tag == "F") {       // F: a link marked `@first`
             Event e;
             WeightRef ref;
             ls >> e.stage >> e.post >> e.weight >> e.name;
+            e.first = tag == "F";
             std::string tok;
             int sec = 0;                    // 1=c 2=o 3=p 4=w
             while (ls >> tok) {

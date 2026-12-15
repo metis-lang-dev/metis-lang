@@ -6,6 +6,7 @@ type token =
   | HornSep
   | Ne
   | AtW
+  | AtFirst
   | Range
   | Num of string
   | Ident of string
@@ -80,7 +81,10 @@ let tokens_pos text =
     else if c = '<' && peek 1 = Some '>' then begin
       emit Ne; i := !i + 2 end
     else if c = '@' then begin
-      if peek 1 = Some 'w' then begin emit AtW; i := !i + 2 end
+      let after = String.length text - !i - 6 in
+      if after >= 0 && String.sub text !i 6 = "@first"
+         && (after = 0 || not (is_ident_char text.[!i + 6])) then begin emit AtFirst; i := !i + 6 end
+      else if peek 1 = Some 'w' then begin emit AtW; i := !i + 2 end
       else lex_fail text !i "bad character '@'"
     end
     else if c = '.' then begin

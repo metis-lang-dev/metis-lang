@@ -13,7 +13,7 @@ inline std::vector<int> canon_of(const LoadedProgram& lp) {
     const auto& ev = lp.program.events;
     std::vector<std::string> line;
     for (const Event& e : ev)
-        line.push_back((e.post >= 0 ? lp.program.stage_names[e.stage] + " " +
+        line.push_back((e.post >= 0 ? (e.first ? "f " : "l ") + lp.program.stage_names[e.stage] + " " +
                                           lp.program.stage_names[e.post] + " ; "
                                     : "") + canonical::body_of(e, lp.atoms));
     std::vector<int> by(ev.size());

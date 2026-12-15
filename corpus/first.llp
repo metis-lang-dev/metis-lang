@@ -1,0 +1,43 @@
+% corpus: a link marked `@first` goes before the stage's other links, where both could go (spec 00, 01, 06). What is to
+% be told is told before anything is judged by its absence.
+catalog first 1.
+layers (dyn).
+stages (act tell rest).
+namespace w produce (dyn).
+type k {a b c}.
+bwd grave(k).
+grave(a). grave(b).
+pred news(k) : w.
+pred idea(k) : w.
+pred told(k) : w.
+pred looked : w.
+pred round : w.
+pred stuck : w.
+pred tired : w.
+stage act {
+  %% what is new is an idea
+  think [dyn] : news(K) -o idea(K).
+}
+%% an idea that is grave is told before anything else is judged
+qui tell_first [dyn] : act * idea(K) * grave(K) -o tell * told(K) @first.
+%% two marked links draw as any two do, by their weights
+qui pass_first [dyn] : act * idea(K) * grave(K) -o act * looked @w 3 @first.
+%% the round is over
+qui judge [dyn] : act * round -o act * stuck.
+%% an idea of no weight waits with the others
+qui late [dyn] : act * idea(K) -o act * looked @w 2.
+%% nothing is left
+qui over [dyn] : act * stuck -o rest.
+stage tell {
+  %% being told tires
+  tire [dyn] : told(K) -o tired @w 2.
+}
+%% and back
+qui back [dyn] : tell * $tired -o act.
+#init news(a) 1
+#init news(b) 1
+#init news(c) 1
+#init round 1
+#steps 12
+#query stuck
+#query told(a)

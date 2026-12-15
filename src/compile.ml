@@ -1006,7 +1006,8 @@ let compile ?base (cat : Ast.catalog) : Catalog.t * ports =
              e_src = lsrc;
              e_payload = Catalog.PLink {
                  ls_name = l.lname; ls_pre = l.lpre;
-                 ls_post = l.lpost; ls_vars = vars;
+                 ls_post = l.lpost; ls_first = l.lfirst;
+                 ls_weight = Option.value l.lweight ~default:1.0; ls_vars = vars;
                  ls_consume = !consume;
                  ls_produce = List.map pattern l.lpost_atoms;
                  ls_persist = !persist; ls_guards = !guards;

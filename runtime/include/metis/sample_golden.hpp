@@ -34,6 +34,7 @@ struct Mset { std::vector<std::pair<std::string, long>> items; };
 
 struct Event {
     bool is_link = false;
+    int tier = 0;                // kernel.hpp tier_of
     std::string stage;           // clause: its stage; link: pre
     std::string post;            // links only
     Mset consume, produce, persist;
@@ -107,11 +108,10 @@ Trace run(const Program& p, int steps, int seed) {
     for (int s = 0; s < steps; ++s) {
         if (stage == "(done)") break;
         std::vector<std::pair<int, double>> ws;
-        for (int pass = 0; pass < 2 && ws.empty(); ++pass) {
-            bool link = pass == 1;
+        for (int pass = 0; pass < kTiers && ws.empty(); ++pass) {
             for (size_t i = 0; i < p.events.size(); ++i) {
                 const Event& e = p.events[i];
-                if (e.is_link != link || e.stage != stage) continue;
+                if (e.tier != pass || e.stage != stage) continue;
                 long n = tcount(e, counts);
                 if (n <= 0) continue;
                 double w = e.weight * (double)n;
@@ -177,9 +177,10 @@ inline GoldenResult run_sample_goldens(const std::string& path) {
             // canonical block header
         } else if (tag == "stage") {
             ss >> cur_stage;
-        } else if (tag == "c" || tag == "l") {
+        } else if (tag == "c" || tag == "l" || tag == "f") {
             sample_wire::Event e;
-            e.is_link = (tag == "l");
+            e.is_link = tag != "c";
+            e.tier = tag == "c" ? 0 : tag == "f" ? 1 : 2;
             std::string semi, wtag, cons, prod, pers;
             if (e.is_link) {
                 std::string pre, post;

@@ -76,8 +76,9 @@ inline LoadedProgram load_program(std::istream& in,
             int n;
             ls >> n >> lp.program.init_stage;
             lp.program.stage_names.assign(n, "");
-        } else if (tag == "E") {
+        } else if (tag == "E" || (tag == "F" && !lp.rules)) {   // F: a link marked `@first`
             Event e;
+            e.first = tag == "F";
             WeightRef ref;
             ls >> e.stage >> e.post >> e.weight >> e.name;
             std::string tok;
@@ -124,6 +125,7 @@ inline LoadedProgram load_program(std::istream& in,
             else if (kind == "out") lp.ports_out.push_back(name);
             else if (kind == "guard") lp.ports_guard.push_back(name);
             else if (kind == "weight") lp.ports_weight.push_back(name);
+            else if (kind == "needs" && name == "first") {}   // what a runtime must know to run it
             else {
                 lp.error = "unknown port kind '" + kind + "'";
                 return lp;

@@ -63,19 +63,19 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
     | Some r -> Printf.sprintf " ; w %s %d%s" r.Compile.w_factor
                   (if r.Compile.w_compl then 1 else 0)
                   (String.concat "" (List.map (fun a -> " " ^ a) r.Compile.w_args)) in
-  let rule ~stage ~post ~w ~name ~vars ~consume ~produce ~persist ~guards ~distinct =
-    Printf.sprintf "R %d %d %s %s%s%s%s%s%s%s%s" stage post (Wire.weight_text w) name
+  let rule ~first ~stage ~post ~w ~name ~vars ~consume ~produce ~persist ~guards ~distinct =
+    Printf.sprintf "%s %d %d %s %s%s%s%s%s%s%s%s" (if first then "F" else "R") stage post (Wire.weight_text w) name
       (section "v" (pairs vars)) (section "c" (List.map atom consume))
       (section "o" (List.map atom produce)) (section "p" (List.map atom persist))
       (section "g" (List.map atom guards)) (section "d" (pairs distinct)) (weight name) in
   let rules = List.filter_map (fun (e : Catalog.entry) ->
       match e.e_payload with
       | Catalog.PSchema s ->
-        Some (rule ~stage:(idx s.cs_stage) ~post:(-1) ~w:s.cs_weight ~name:s.cs_name
+        Some (rule ~first:false ~stage:(idx s.cs_stage) ~post:(-1) ~w:s.cs_weight ~name:s.cs_name
                 ~vars:s.cs_vars ~consume:s.cs_consume ~produce:s.cs_produce
                 ~persist:s.cs_persist ~guards:s.cs_guards ~distinct:s.cs_distinct)
       | Catalog.PLink l ->
-        Some (rule ~stage:(idx l.ls_pre) ~post:(idx l.ls_post) ~w:1.0 ~name:l.ls_name
+        Some (rule ~first:l.ls_first ~stage:(idx l.ls_pre) ~post:(idx l.ls_post) ~w:l.ls_weight ~name:l.ls_name
                 ~vars:l.ls_vars ~consume:l.ls_consume ~produce:l.ls_produce
                 ~persist:l.ls_persist ~guards:l.ls_guards ~distinct:l.ls_distinct)
       | Catalog.PHorn _ -> None) cat.k_entries in
@@ -95,6 +95,7 @@ let lines (cat : Catalog.t) (ports : Compile.ports) init steps =
   @ port "in" ports.p_inputs @ port "out" ports.p_outputs
   @ port "guard" (List.map fst ports.p_guards)
   @ port "weight" (List.map fst ports.p_weights)
+  @ (if List.exists (fun r -> r.[0] = 'F') rules then [ Wire.needs_first ] else [])
   @ types bases cat (fun _ -> true)
   @ List.map (fun (p, _) -> "P " ^ String.concat " " (p :: List.assoc p cat.k_sigs)) cat.k_preds
   @ tables @ rules

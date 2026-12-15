@@ -12,7 +12,8 @@ let clause_line (ev : Ground.event) =
     (mset_str ev.ev_persist) ev.ev_weight
 
 let link_line (ev : Ground.event) =
-  Printf.sprintf "l %s %s ; %s ; %s ; %s ; w %.17g"
+  Printf.sprintf "%s %s %s ; %s ; %s ; %s ; w %.17g"
+    (if ev.ev_first then "f" else "l")
     (match ev.ev_pre with Some p -> p | None -> "")
     (match ev.ev_post with Some p -> p | None -> "")
     (mset_str ev.ev_consume) (mset_str ev.ev_produce)

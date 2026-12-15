@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
     std::sort(cb.begin(), cb.end());
     t0 = Clock::now();
     for (size_t s = 0; s < stages.size(); ++s)
-        for (int tier = 0; tier < 2; ++tier) {
+        for (int tier = 0; tier < kTiers; ++tier) {
             std::vector<int> x, y;
             ground.candidates(static_cast<int>(s), tier, ca, x);
             rules.candidates(static_cast<int>(s), tier, cb, y);

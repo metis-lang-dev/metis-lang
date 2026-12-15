@@ -61,8 +61,11 @@ gates.
             counts x count^n over persist counts, computed in exact
             integer arithmetic; W = double multiply of w by phi);
             keep W > 0
-    tier 1: if none, links with pre = active stage, same rule
-    tier 2: if none, DONE — the trace ends (remaining horizon is
+    tier 1: if none, links marked `@first` with pre = active stage,
+            same rule
+    tier 2: if none, the other links with pre = active stage, same
+            rule
+    else:   DONE — the trace ends (remaining horizon is
             the done self-loop; nothing is recorded)
 
     selection: total = sum of W in candidate order (double,

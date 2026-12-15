@@ -11,6 +11,8 @@ type clause_schema = {
 
 type link_schema = {
   ls_name : string; ls_pre : string; ls_post : string;
+  ls_weight : float;
+  ls_first : bool;
   ls_vars : (string * string) list;
   ls_consume : pattern list; ls_produce : pattern list;
   ls_persist : pattern list; ls_guards : pattern list;

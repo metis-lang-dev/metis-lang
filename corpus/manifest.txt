@@ -146,3 +146,20 @@ query a(g10)
 query a(g11)
 lik a(g10)=1 a(g00)=0
 end
+case first-f
+llp first_f.llp
+registry cascade
+init grave 1
+init round 1
+steps 4
+query good
+query bad
+end
+case first-none
+llp first_f.llp
+registry cascade
+init round 1
+steps 2
+query good
+query bad
+end

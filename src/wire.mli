@@ -19,3 +19,6 @@ val weight_text : float -> string
    (Ground.events order), I (atoms sorted), S *)
 val artifact_lines :
   Catalog.t -> Compile.ports -> Ground.program -> int -> string list
+
+(* the record of a program some link of which is marked `@first` *)
+val needs_first : string

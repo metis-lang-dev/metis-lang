@@ -226,14 +226,14 @@ let run src cat ports prog ~init dirs ~brute =
             (port_rows wr.Compile.w_factor args))
       rows in
   let weight i t = at_step w_rows.(i) t in
-  let idx kind stage = List.filter (fun i -> rows.(i).Refsample.kind = kind
+  let idx t stage = List.filter (fun i -> Refsample.tier_of rows.(i).Refsample.ev = t
                                               && rows.(i).Refsample.stage = stage)
       (List.init (Array.length rows) Fun.id) in
   let tiers = Hashtbl.create 8 in
-  let tier kind stage =
-    match Hashtbl.find_opt tiers (kind, stage) with
+  let tier t stage =
+    match Hashtbl.find_opt tiers (t, stage) with
     | Some l -> l
-    | None -> let l = idx kind stage in Hashtbl.replace tiers (kind, stage) l; l in
+    | None -> let l = idx t stage in Hashtbl.replace tiers (t, stage) l; l in
   let touched = Hashtbl.create 256 in
   Array.iter (fun (r : Refsample.event_row) ->
       let ev = r.ev in
@@ -340,14 +340,14 @@ let run src cat ports prog ~init dirs ~brute =
   let choice st t =
     if st.stage = done_stage then [(None, Rat.one)]
     else
-      let weigh kind =
+      let weigh t' =
         List.filter_map (fun i ->
             let n = phi st.counts rows.(i).Refsample.ev in
             if n = 0 then None
             else let w = Rat.mul (weight i t) (Rat.of_int n) in
               if Rat.is_zero w then None else Some (i, w))
-          (tier kind st.stage) in
-      let ws = match weigh `Clause with [] -> weigh `Link | ws -> ws in
+          (tier t' st.stage) in
+      let ws = List.fold_left (fun ws t' -> if ws = [] then weigh t' else ws) [] Refsample.tiers in
       match ws with
       | [] -> [(None, Rat.one)]
       | _ ->

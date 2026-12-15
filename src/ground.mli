@@ -11,7 +11,8 @@ type event = {
   ev_consume : mset; ev_produce : mset; ev_persist : mset;
   ev_weight : float;
   ev_pre : string option;                    (* links only *)
-  ev_post : string option }
+  ev_post : string option;
+  ev_first : bool }   (* a link that goes before the stage's other links *)
 
 type program = {
   stages : (string * event list) list;       (* declared stage order *)
